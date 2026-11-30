@@ -27,6 +27,8 @@
 3. Añadir casos de regresión del ejemplo del usuario y de límites: área repetida, cantidad fraccionaria, adicional tipo tablero/canto, mismo código que un herraje incorporado, W/PN/TK dentro de closet, referencias antiguas y redondeo COP/USD.
 4. Para una reparación autorizada, añadir `--apply`. El script guarda un respaldo completo de cabeceras, áreas, grupos y líneas en el directorio temporal del sistema antes de escribir. No modifica `WikiLLM/raw/` ni catálogos por inferencia.
 
+La auditoría comprueba todo código de tablero informado en el preset. Los campos vacíos de roles opcionales se validan al simular el grupo: si el despiece usa el rol, el motor exige un tablero y el preflight falla.
+
 ## Verificación posterior: dos pasadas independientes
 
 1. Volver a ejecutar la auditoría con `--strict`. Debe haber cero diferencias de materiales, cero referencias sin catálogo y cero grupos inválidos. Conciliar cada moneda contra la cabecera con tolerancia inferior a un centavo por aritmética de coma flotante.
@@ -73,3 +75,9 @@ OW-MO usa frente en caja/refuerzos y fondo de 6 mm del mismo color. Las plantill
 
 
 Actualización de alcance: [todos los abiertos usan fondo del color del frente en 6 mm](fondos_color_abiertos.md). La auditoría general más reciente tiene tres diferencias recurrentes de caja/refuerzos en Condominio V, aunque los fondos están correctos; no reutilizar la afirmación anterior de cero pendientes fuera de su fecha y ejecución.
+
+## Verificación de impresión del 2026-11-30
+
+- El aviso de actualización se oculta mediante estilos de impresión. En Edificio Santa Barbara desapareció la página en blanco que generaba el aviso.
+- La auditoría estricta de 18 cotizaciones cerró con cero errores y cero diferencias. Se abrieron las 18 vistas locales de impresión y se generaron dos PDF independientes mediante Guardar e imprimir para KUNDARA (11 páginas) y Edificio Santa Barbara (7 páginas). El texto y las páginas renderizadas coincidieron por proyecto. Las cantidades de adicionales y la referencia de frente de closet se contrastaron con los datos guardados.
+- La revisión visual se hizo en Chrome local con Playwright, dado que la skill Browser no estaba disponible. La verificación de teclado se limitó a enviar Ctrl+P en Chrome sin interfaz visible.

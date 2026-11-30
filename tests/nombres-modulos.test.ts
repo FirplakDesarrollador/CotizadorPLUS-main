@@ -1,9 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { codigoComercial } from '../src/lib/module-groups';
-import { nombrePanel, etiquetaTipoModulo, descripcionConNotas, normalizarNombresLineas } from '../src/lib/nombres-modulos';
+import { nombrePanel, etiquetaTipoModulo, descripcionConNotas, descripcionMueble, normalizarNombresLineas } from '../src/lib/nombres-modulos';
 import { getModuloValues, moduloFromValues } from '../src/store/simuladorStore';
 import { especificacionesProyecto } from '../src/lib/materiales-proyecto';
+
+test('describe el despiece real y corrige una descripción histórica de OW', () => {
+  const linea = { tipo_mueble_id: 'ow', pref: 'OW', largo: 30, alto: 18, prof: 12, unidad_dim: 'in' as const,
+    descripcion_es: 'OW 30x18x12 in · 2 puerta(s)', breakdown: {
+      vars: { n_puertas: 2, n_cajones: 1 }, piezas: [{ pieza: 'entrepano', cant: 1 }, { pieza: 'frente', cant: 0 }],
+    } };
+  assert.equal(normalizarNombresLineas([linea], [{ id: 'ow', pref: 'OW' }], [], 'imperial')[0].descripcion_es, 'OW 30x18x12 in · 1 entrepaño(s)');
+  assert.equal(etiquetaTipoModulo('OW', 'Texto histórico'), 'OW — Mueble superior abierto');
+  assert.equal(descripcionMueble('DB-2-1INT-SM-FE', 24, 30, 24, 'in', [
+    { pieza: 'frente', cant: 2 }, { pieza: 'frente_gaveta_interior', cant: 1 },
+    { pieza: 'base_gaveta', cant: 3 }, { pieza: 'fondo_gaveta', cant: 3 },
+  ]), 'DB-2-1INT-SM-FE 24x30x24 in · 3 gaveta(s)');
+  assert.equal(descripcionMueble('PC', 24, 84, 24, 'in', [
+    { pieza: 'puerta_superior', cant: 2 }, { pieza: 'puerta_inferior', cant: 2 },
+    { pieza: 'frente_falso', cant: 1 },
+  ]), 'PC 24x84x24 in · 4 puerta(s)');
+  assert.equal(descripcionMueble('BMW-1-SM', 36, 30, 24, 'in', [
+    { pieza: 'frente', cant: 1 }, { pieza: 'base_gaveta', cant: 1 }, { pieza: 'entrepano_fijo', cant: 1 },
+  ]), 'BMW-1-SM 36x30x24 in · 1 gaveta(s) · 1 entrepaño(s)');
+});
 
 test('PN identifica exclusivamente el frente de 15 mm y conserva largo/alto sin profundidad', () => {
   for (const caja of [15, 18]) for (const frente of [15, 18]) {

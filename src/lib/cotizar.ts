@@ -13,7 +13,7 @@ import { calcularGrupoFisico, type GroupCalculation, type PreparedGroupMember } 
 import { consolidarGrupo, type CotizarGrupoResult } from '@/lib/group-result';
 import { construirVisualizacion } from './visualizacion';
 import { codigoComercial } from './module-groups';
-import { ajustarPiezasSinFondo, usaHuecoHornoParametrico, usaPuertaParametrica, esTipologiaDbFe, aplicarConfiguracionDbFe } from './muebles';
+import { ajustarPiezasSinFondo, usaHuecoHornoParametrico, usaPuertaParametrica, esTipologiaDbFe, esTwMo, aplicarConfiguracionDbFe } from './muebles';
 import { aplicarPreciosTableros, type PreciosTablerosCotizacion } from './precios-tableros';
 import { presetMaterialesTipologia, usaFondoMaterialFrente, resolverCodigoTablero } from './materiales-proyecto';
 import { ajustarGavetasFe, piezasConTableroGaveta, usaTableroGaveta, tableroGaveta15, herrajesFijosDbFe } from './gavetas';
@@ -212,6 +212,10 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
   const presetDefault = (P.preset_default ?? {}) as Record<string, string>;
   const preset = presetMaterialesTipologia(Object.fromEntries(Object.entries({ ...presetDefault, ...inp.preset }).map(([rol, codigo]) => [rol, resolverCodigoTablero(codigo, Object.values(tablerosByCode))])), tipo.pref);
   if (usaTableroGaveta(tipo.pref) && !preset.gaveta) preset.gaveta = tableroGaveta15(preset.caja, Object.values(tablerosByCode));
+  const twMo = esTwMo(tipo.pref);
+  if (twMo && Number(tablerosByCode[preset.fondo_mo]?.espesor_mm) !== 6) {
+    throw new Error(`Fondo del color del frente para el microondas no disponible en 6 mm: ${preset.fondo_mo || 'sin referencia'}.`);
+  }
   if (usaFondoMaterialFrente(tipo.pref) && inp.conFondo !== false && !/-SF$/i.test(tipo.pref)) {
     const fondo = tablerosByCode[preset.fondo];
     if (!fondo || Number(fondo.espesor_mm) !== 6) {
@@ -254,7 +258,16 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
     ...(inp.door != null ? { door: toInches(inp.door, inp.unidad) } : {}),
     ...(inp.doorHand ? { mano_derecha: inp.doorHand === 'R' ? 1 : 0 } : {}),
     ...(usaHoodSm(tipo.pref) ? { n_puertas: tipo.pref === 'TW-SM-HOOD' ? 1 : 2 } : {}),
+    ...(twMo ? { n_puertas: 1 } : {}),
   };
+  if (twMo) {
+    const mo = inp.overrides?.MO;
+    const tc = Number(tablerosByCode[preset.caja]?.espesor_mm ?? 0) / 25.4;
+    const tf = Number(tablerosByCode[preset.caja_mo]?.espesor_mm ?? 0) / 25.4;
+    if (mo == null || !Number.isFinite(mo) || mo <= 0 || dims.A - mo - tf <= 2 * tc) {
+      throw new Error('El alto libre del microondas es obligatorio y debe dejar espacio para el gabinete superior.');
+    }
+  }
   if (usaHoodSm(tipo.pref)) {
     const medidas=validarHoodSm(dims.A, inp.overrides?.HOOD, inp.overrides?.FREE);
     dims.A=medidas.altoCarcasa;

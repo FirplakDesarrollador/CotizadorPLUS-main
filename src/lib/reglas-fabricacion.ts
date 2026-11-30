@@ -50,7 +50,9 @@ export function normalizarPlantillasFabricacion<T extends Pieza>(piezas: readonl
       visualizacion: { ...p.visualizacion, z: 'FI+TR', intercambiar: false },
     };
     if (/^BOMH-1-SMG?(?:-SF)?$/.test(pref) && p.nombre === 'trasero_gaveta') p = { ...p, formula_ancho: '68/25.4', resta_ancho: 0 };
-    const carcasa = (/^base(?:_|$)/.test(p.nombre) && !/^base_gaveta(?:_|$)/.test(p.nombre)) || /^tapa(?:_|$)/.test(p.nombre) || /refuerzo|gola/.test(p.nombre);
+    const carcasa = (/^base(?:_|$)/.test(p.nombre) && !/^base_gaveta(?:_|$)/.test(p.nombre))
+      || /^tapa(?:_|$)/.test(p.nombre) || /refuerzo|gola/.test(p.nombre)
+      || (pref === 'TW-MO' && p.nombre === 'entrepano_fijo');
     if (carcasa && p.cantos) p = { ...p, cantos: { ...p.cantos, largos: Number(p.cantos.largos ?? 0) || Number(p.cantos.anchos ?? 0), anchos: 0 } };
     return p;
   });
@@ -73,7 +75,7 @@ export function ajustarEntrepanos<T extends Pieza>(piezas: readonly T[], pref: s
     ? { ...p, formula_largo: base.formula_largo, formula_ancho: base.formula_ancho,
       resta_largo: base.resta_largo, resta_ancho: base.resta_ancho,
       visualizacion: { ...p.visualizacion, y: base.visualizacion?.y ?? '0' } }
-    : /^entrepano(?:_|$)/i.test(p.nombre)
+    : /^entrepano(?:_|$)/i.test(p.nombre) && !(tipo === 'TW-MO' && p.nombre === 'entrepano_fijo')
     ? { ...p, formula_ancho: formula, resta_ancho: 0 }
     : p);
 }

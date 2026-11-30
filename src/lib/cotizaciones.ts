@@ -8,13 +8,14 @@ import {
   distribuirResiduoMoneda, redondearMoneda, precioUnitario,
   type SistemaMedida,
 } from '@/lib/module-groups';
-import { contarEntrepanos, puertasDescripcion, esElementoPlano, etiquetaDescripcion, aplicarConfiguracionDbFe } from '@/lib/muebles';
+import { aplicarConfiguracionDbFe } from '@/lib/muebles';
+import { exclusionesHerrajesProyecto, type HerrajesProyecto } from '@/lib/herrajes-proyecto';
 import { calcularMeson, catalogoInicialMesones, medidasMesonDesdeMuebles, mueblesParaMeson, parametrosParaMeson, type CatalogoMesones, type ConfiguracionMeson } from '@/lib/mesones';
 import { calcularPrecioMaterial, descripcionMaterial, grupoSeSaltaElMotor, type TipoMaterial } from '@/lib/materiales-linea';
 import { normalizarPreciosTableros } from '@/lib/precios-tableros';
 import { siguienteOrdenGrupo as siguienteOrden } from '@/lib/grupos-orden';
 import { requiereSepararModulo } from '@/lib/reglas-fabricacion';
-import { esPanel, nombrePanel, normalizarNombresLineas, type TipoParaNombre, type TableroParaNombre } from '@/lib/nombres-modulos';
+import { descripcionMueble, normalizarNombresLineas, type TipoParaNombre, type TableroParaNombre } from '@/lib/nombres-modulos';
 import { leerCatalogoPaginado } from '@/lib/catalogo-paginado';
 import { resolverTipologiaFondo } from '@/lib/sin-fondo';
 import type { CemaTemplate } from '@/lib/cema-template';
@@ -237,7 +238,7 @@ export type AgregarLineaInput = CotizarInput & {
 
 // Construye las columnas de una línea a partir del input y el resultado del motor.
 // Lo comparten agregarLinea y editarLinea para garantizar el mismo cálculo.
-function construirFilaLinea(input: AgregarLineaInput, res: CotizarResult) {
+function construirFilaLinea(input: AgregarLineaInput & { herrajesExcluidosEfectivos?: string[] }, res: CotizarResult) {
   const cantidad = input.cantidad || 1;
   // Ver precioUnitario() en module-groups.ts: antes, con margenOverride activo
   // ("lógica unificada"), se guardaba precioCop a secas sin importar conHerrajes
@@ -248,17 +249,7 @@ function construirFilaLinea(input: AgregarLineaInput, res: CotizarResult) {
   // `n_puertas`/`n_entrepanos` que arrastraban venían de reglas globales que
   // aplican a todo tipo. Ver `esElementoPlano` en `muebles.ts`. El campo `pref`
   // de la fila conserva el valor original, que alimenta el código comercial.
-  const medidas = `${etiquetaDescripcion(input.prefLabel)} ${input.largo}x${input.alto}x${input.prof} ${input.unidad}`.trim();
-  // Los entrepaños se cuentan sobre el **despiece**, no sobre `n_entrepanos`:
-  // esa variable es una regla global por altura y no describe el mueble. Ver
-  // `contarEntrepanos`. Se omite el contador cuando es cero, igual que ya se
-  // hacía con puertas y gavetas, en vez de anunciar "0 entrepaño(s)".
-  const entrepanos = contarEntrepanos(res.piezas);
-  const puertas = puertasDescripcion(input.prefLabel, res.piezas, res.vars.n_puertas);
-  const desc = esPanel(input.prefLabel) ? nombrePanel(input.anotaciones) : esElementoPlano(input.prefLabel) ? medidas : medidas
-    + (puertas ? ` · ${puertas} puerta(s)` : '')
-    + (res.vars.n_cajones ? ` · ${res.vars.n_cajones} gaveta(s)` : '')
-    + (entrepanos ? ` · ${entrepanos} entrepaño(s)` : '');
+  const desc = descripcionMueble(input.prefLabel, input.largo, input.alto, input.prof, input.unidad, res.piezas, input.anotaciones);
   return {
     tipo_mueble_id: input.tipoId,
     pref: input.prefLabel ?? null,
@@ -268,6 +259,7 @@ function construirFilaLinea(input: AgregarLineaInput, res: CotizarResult) {
       personalizacionMateriales: input.personalizacionMateriales ?? null,
       overrides: input.overrides ?? null, modoFrentes: input.modoFrentes ?? 'normal',
       herrajesExcluidos: input.herrajesExcluidos ?? null,
+      herrajesExcluidosEfectivos: input.herrajesExcluidosEfectivos ?? null,
       trm: res.trm, margen: res.margen, margenHerraje: res.margenHerraje,
       margenOverride: input.margenOverride ?? null,
       tarifaMadera: input.tarifaMadera ?? null,
@@ -343,6 +335,7 @@ export type LineaPersistida = {
 
 export function inputDesdeLinea(linea: LineaPersistida): AgregarLineaInput {
   const c = linea.config ?? {};
+  const excluidos = c.herrajesExcluidosEfectivos ?? c.herrajesExcluidos;
   return {
     tipoId: linea.tipo_mueble_id as string,
     anotaciones: linea.anotaciones ?? null,
@@ -354,7 +347,7 @@ export function inputDesdeLinea(linea: LineaPersistida): AgregarLineaInput {
     trm: c.trm == null ? undefined : Number(c.trm),
     overrides: (c.overrides ?? undefined) as Record<string, number> | undefined,
     modoFrentes: (c.modoFrentes ?? 'normal') as CotizarInput['modoFrentes'],
-    herrajesExcluidos: Array.isArray(c.herrajesExcluidos) ? c.herrajesExcluidos.filter((rol): rol is string => typeof rol === 'string') : undefined,
+    herrajesExcluidos: Array.isArray(excluidos) ? excluidos.filter((rol): rol is string => typeof rol === 'string') : undefined,
     margenOverride: c.margenOverride == null ? undefined : Number(c.margenOverride),
     tarifaMadera: c.tarifaMadera == null ? undefined : Number(c.tarifaMadera),
     tarifaHerrajes: c.tarifaHerrajes == null ? undefined : Number(c.tarifaHerrajes),
@@ -453,12 +446,20 @@ export async function recalcularGrupo(
   ]);
   for (const result of [proyecto, area]) if (result.error) throw new Error(result.error.message);
   const codigosTableros = Object.keys(catalogo.tablerosByCode).map(codigo => ({ codigo }));
-  const inputs = lineas.map(linea => {
+  const areaNombre = area.data?.nombre ?? '';
+  const configProyecto = proyecto.data?.config_default ?? {};
+  const exclusiones = lineas.map(linea => {
+    const roles = linea.config?.herrajesExcluidos;
+    const individuales = Array.isArray(roles) ? roles.filter((rol): rol is string => typeof rol === 'string') : undefined;
+    const pref = catalogo.tiposById[linea.tipo_mueble_id!]?.pref;
+    return { individuales, efectivas: exclusionesHerrajesProyecto(individuales, configProyecto.herrajesProyecto, pref, areaNombre) };
+  });
+  const inputs = lineas.map((linea, i) => {
     const pref = catalogo.tiposById[linea.tipo_mueble_id!]?.pref;
     const guardado = inputDesdeLinea(linea);
     const input = aplicarConfiguracionDbFe(aplicarMaterialesProyecto(guardado, proyecto.data?.config_default ?? {}, pref, area.data?.nombre ?? ''), pref);
     if (guardado.preset.gaveta) input.preset.gaveta = guardado.preset.gaveta;
-    return { ...input, preset: Object.fromEntries(Object.entries(input.preset).map(([rol, codigo]) => [rol, resolverCodigoTablero(codigo, codigosTableros)])) };
+    return { ...input, herrajesExcluidos: exclusiones[i].efectivas ?? exclusiones[i].individuales, preset: Object.fromEntries(Object.entries(input.preset).map(([rol, codigo]) => [rol, resolverCodigoTablero(codigo, codigosTableros)])) };
   });
   const sistema = sistemaPrefetch ?? await obtenerSistema(grupo.cotizacion_id);
   const calculated = await cotizarGrupo(inputs, catalogo);
@@ -516,7 +517,11 @@ export async function recalcularGrupo(
       precio_total_usd: usdByLine[i],
     };
     const configAnterior = lineas[i].config ?? {};
-    const configFinal: Record<string, unknown> = { ...configAnterior, ...finalRow.config };
+    const configFinal: Record<string, unknown> = {
+      ...configAnterior, ...finalRow.config,
+      herrajesExcluidos: exclusiones[i].individuales ?? null,
+      herrajesExcluidosEfectivos: exclusiones[i].efectivas ?? null,
+    };
     for (const [key, value] of Object.entries(configFinal)) {
       if (value == null && !Object.hasOwn(configAnterior, key)) delete configFinal[key];
     }
@@ -540,13 +545,13 @@ export async function recalcularGrupo(
 
 export async function agregarLinea(cocinaId: string, input: AgregarLineaInput) {
   const sb = await createClient();
-  let inputResuelto = await resolverTipologiaFondo(sb, input);
+  const variante = await resolverTipologiaFondo(sb, input);
   const { data: cocina, error: ce } = await sb.from('cot_cocinas').select('id,cotizacion_id').eq('id', cocinaId).single();
   if (ce || !cocina) throw new Error('Cocina no encontrada');
   const cotizacionId = (cocina as { cotizacion_id: string }).cotizacion_id;
-  inputResuelto = await resolverMaterialesDeInput(sb, inputResuelto, cocinaId, cotizacionId);
+  const inputResuelto = await resolverMaterialesDeInput(sb, variante, cocinaId, cotizacionId);
 
-  const res = await cotizar(inputResuelto);
+  const res = await cotizar({ ...inputResuelto, herrajesExcluidos: inputResuelto.herrajesExcluidosEfectivos ?? inputResuelto.herrajesExcluidos });
   validarManoPuerta(res.prefMueble, res.vars.n_puertas, inputResuelto.manoPuerta);
   const { count } = await sb.from('cot_cotizacion_lineas')
     .select('id', { count: 'exact', head: true }).eq('cocina_id', cocinaId);
@@ -584,15 +589,16 @@ export async function editarLinea(lineaId: string, input: AgregarLineaInput) {
 
 export async function editarLineaConDetalle(lineaId: string, input: AgregarLineaInput) {
   const sb = await createClient();
-  let inputResuelto = await resolverTipologiaFondo(sb, input);
+  const variante = await resolverTipologiaFondo(sb, input);
   const { data: linea, error: le } = await sb.from('cot_cotizacion_lineas').select('*').eq('id', lineaId).single();
   if (le || !linea) throw new Error('Línea no encontrada');
   const cotizacionId = (linea as { cotizacion_id: string }).cotizacion_id;
   const grupoOriginalId = linea.grupo_id;
-  inputResuelto = await resolverMaterialesDeInput(sb, inputResuelto, linea.cocina_id, cotizacionId);
+  const inputResuelto = await resolverMaterialesDeInput(sb, variante, linea.cocina_id, cotizacionId);
 
   // Validar el resultado independiente antes de crear grupos o modificar filas.
-  const res = await cotizar(inputResuelto);
+  const inputCalculo = { ...inputResuelto, herrajesExcluidos: inputResuelto.herrajesExcluidosEfectivos ?? inputResuelto.herrajesExcluidos };
+  const res = await cotizar(inputCalculo);
   validarManoPuerta(res.prefMueble, res.vars.n_puertas, inputResuelto.manoPuerta);
   let separar = false;
 
@@ -604,7 +610,7 @@ export async function editarLineaConDetalle(lineaId: string, input: AgregarLinea
       const filas = groupRows as LineaPersistida[];
       separar = requiereSepararModulo(inputDesdeLinea(linea), inputResuelto);
       if (!separar) {
-        const prospective = filas.map(row => row.id === lineaId ? inputResuelto : inputDesdeLinea(row));
+        const prospective = filas.map(row => row.id === lineaId ? inputCalculo : inputDesdeLinea(row));
         try { await cotizarGrupo(prospective); } catch (error) {
           const mensaje = error instanceof Error ? error.message : '';
           if (/^(Los módulos (de un grupo|agrupados)|Los frentes pueden|Uno de los tipos seleccionados|Los módulos configurados)/.test(mensaje)) separar = true;
@@ -985,7 +991,7 @@ export async function tablerosDeProyecto(): Promise<TableroProyecto[]> {
   return (data ?? []) as TableroProyecto[];
 }
 
-async function resolverMaterialesDeInput(sb: Awaited<ReturnType<typeof createClient>>, input: AgregarLineaInput, cocinaId: string, cotizacionId: string): Promise<AgregarLineaInput> {
+async function resolverMaterialesDeInput(sb: Awaited<ReturnType<typeof createClient>>, input: AgregarLineaInput, cocinaId: string, cotizacionId: string): Promise<AgregarLineaInput & { herrajesExcluidosEfectivos?: string[] }> {
   const [area, proyecto, tipo, tableros] = await Promise.all([
     sb.from('cot_cocinas').select('nombre').eq('id', cocinaId).single(),
     sb.from('cot_cotizaciones').select('config_default').eq('id', cotizacionId).single(),
@@ -996,7 +1002,8 @@ async function resolverMaterialesDeInput(sb: Awaited<ReturnType<typeof createCli
   const individual = personalizarMaterialesLinea(input, proyecto.data?.config_default ?? {}, tipo.data?.pref, area.data?.nombre ?? '');
   const resuelto = aplicarConfiguracionDbFe(aplicarMaterialesProyecto(individual, proyecto.data?.config_default ?? {}, tipo.data?.pref, area.data?.nombre ?? ''), tipo.data?.pref);
   if (input.preset.gaveta) resuelto.preset.gaveta = input.preset.gaveta;
-  return { ...resuelto, preset: Object.fromEntries(Object.entries(resuelto.preset).map(([rol, codigo]) => [rol, resolverCodigoTablero(codigo, tableros)])) };
+  const herrajesExcluidosEfectivos = exclusionesHerrajesProyecto(resuelto.herrajesExcluidos, proyecto.data?.config_default?.herrajesProyecto, tipo.data?.pref, area.data?.nombre ?? '');
+  return { ...resuelto, herrajesExcluidosEfectivos, preset: Object.fromEntries(Object.entries(resuelto.preset).map(([rol, codigo]) => [rol, resolverCodigoTablero(codigo, tableros)])) };
 }
 
 /** Aplica las características vigentes y recalcula únicamente los grupos afectados. */
@@ -1018,7 +1025,7 @@ export async function sincronizarMaterialesCotizacion(cotizacionId: string, opci
       throw new Error('La sincronización limitada no puede recalcular grupos con líneas fuera del alcance.');
     }
   }
-  const cfg = structuredClone(proyecto.data?.config_default ?? {}) as ConfigMaterialesProyecto;
+  const cfg = structuredClone(proyecto.data?.config_default ?? {}) as ConfigMaterialesProyecto & { herrajesProyecto?: HerrajesProyecto };
   const normalizarPreset = (preset: Record<string, string> | undefined) => preset && Object.fromEntries(Object.entries(preset).map(([rol, codigo]) => [rol, resolverCodigoTablero(codigo, tableros)]));
   cfg.preset = normalizarPreset(cfg.preset);
   for (const key of ['materialesInferiores', 'materialesSuperiores', 'materialesCloset', 'materialesBanos'] as const) {
@@ -1043,10 +1050,15 @@ export async function sincronizarMaterialesCotizacion(cotizacionId: string, opci
       continue;
     }
     const actual = inputDesdeLinea(linea as LineaPersistida);
-    const siguiente = aplicarMaterialesProyecto(actual, cfg, prefijos.get(linea.tipo_mueble_id), nombres.get(linea.cocina_id) ?? '');
+    const pref = prefijos.get(linea.tipo_mueble_id);
+    const areaNombre = nombres.get(linea.cocina_id) ?? '';
+    const roles = linea.config?.herrajesExcluidos;
+    const exclusiones = exclusionesHerrajesProyecto(Array.isArray(roles) ? roles : undefined, cfg.herrajesProyecto, pref, areaNombre);
+    const herrajesCambiaron = JSON.stringify(exclusiones ?? null) !== JSON.stringify(linea.config?.herrajesExcluidosEfectivos ?? null);
+    const siguiente = aplicarMaterialesProyecto(actual, cfg, pref, areaNombre);
     if (!opciones?.aplicarGavetaGlobal && actual.preset.gaveta) siguiente.preset.gaveta = actual.preset.gaveta;
     siguiente.preset = normalizarPreset(siguiente.preset) ?? {};
-    if (JSON.stringify(actual.preset) === JSON.stringify(siguiente.preset) && actual.cantoCaja === siguiente.cantoCaja && actual.cantoFrentes === siguiente.cantoFrentes && materialesDelDespieceCoinciden(linea.breakdown, siguiente.preset) && cumpleReglaCantosDelgados(linea.breakdown, siguiente.preset, tableros)) continue;
+    if (!herrajesCambiaron && JSON.stringify(actual.preset) === JSON.stringify(siguiente.preset) && actual.cantoCaja === siguiente.cantoCaja && actual.cantoFrentes === siguiente.cantoFrentes && materialesDelDespieceCoinciden(linea.breakdown, siguiente.preset) && cumpleReglaCantosDelgados(linea.breakdown, siguiente.preset, tableros)) continue;
     const config = { ...linea.config, preset: siguiente.preset, cantoCaja: siguiente.cantoCaja, cantoFrentes: siguiente.cantoFrentes };
     const { error } = await sb.from('cot_cotizacion_lineas').update({ config }).eq('id', linea.id);
     if (error) throw new Error(error.message);

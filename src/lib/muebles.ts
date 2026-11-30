@@ -49,6 +49,7 @@ export function orientarPieza<T extends { pieza?: string; rol: string; largoIn: 
 // entre `DOOR` y `FRENTE`.
 export function nombrePieza(nombre: string, tienePuertas: boolean): string {
   if (nombre === 'shlef' || nombre === 'shelf') return 'entrepano';
+  if (nombre === 'entrepano_fijo') return 'Entrepaño fijo';
   return nombre === 'frente' && tienePuertas ? 'puerta' : nombre;
 }
 
@@ -127,6 +128,10 @@ export function esMuebleSuperior(pref: string | null | undefined): boolean {
 
 export function usaMedidasMoHood(pref: string | null | undefined): boolean {
   return String(pref ?? '').trim().toUpperCase() === 'W-MO-HOOD';
+}
+
+export function esTwMo(pref: string | null | undefined): boolean {
+  return String(pref ?? '').trim().toUpperCase() === 'TW-MO';
 }
 
 const PREFS_TK_TORRE = ['PC', 'PCFD', 'VPC', 'OVPC', 'PCFD-MO', 'PC-MO', 'PC-SM', 'PC-SMG', 'PC-MO-SM', 'PC-MO-SMG'] as const;
@@ -219,11 +224,27 @@ export function contarEntrepanos(piezas: readonly { pieza: string; cant: number 
     .reduce((total, p) => total + Math.max(0, Math.round(p.cant)), 0);
 }
 
-/** BOV tiene un frente físico fijo; no lo describe la variable global de puertas por ancho. */
-export function puertasDescripcion(pref: string | null | undefined, piezas: readonly { pieza: string; cant: number }[], variable = 0): number {
-  return /^BOV(?:-|$)/i.test(pref ?? '')
-    ? piezas.filter(p => p.pieza === 'frente').reduce((n, p) => n + Math.max(0, Math.round(p.cant)), 0)
-    : Math.round(variable);
+type PiezaDescripcion = { pieza: string; cant: number };
+
+export function puertasDescripcion(pref: string | null | undefined, piezas: readonly PiezaDescripcion[]): number {
+  if (/^OW(?:-MO)?(?=[-\d]|$)/i.test(pref ?? '')) return 0;
+  // Algunas cajoneras llaman "frente" al frente de la gaveta.
+  const soloGavetas = /^(?:DB|IC|DV|DVE|UDV|UDB|POD|SDB|DF|DFE)(?=[-\d]|$)/i.test(pref ?? '');
+  const frenteFijo = /^BMW(?=[-\d]|$)/i.test(pref ?? '');
+  return piezas.reduce((total, pieza) => {
+    const nombre = pieza.pieza.trim().toLowerCase();
+    const puerta = /^puerta(?:_|$)/.test(nombre) || nombre === 'frente_canto_puertas_op'
+      || (!soloGavetas && !frenteFijo && nombre === 'frente');
+    return total + (puerta ? Math.max(0, Math.round(pieza.cant)) : 0);
+  }, 0);
+}
+
+export function gavetasDescripcion(piezas: readonly PiezaDescripcion[]): number {
+  const contar = (patron: RegExp) => piezas.reduce((total, pieza) =>
+    total + (patron.test(pieza.pieza) ? Math.max(0, Math.round(pieza.cant)) : 0), 0);
+  // Algunas plantillas FE registran base y fondo para la misma gaveta.
+  return Math.max(contar(/^base_gaveta(?:_|$)/i), contar(/^fondo_gaveta(?:_|$)/i))
+    || contar(/^trasero_gaveta(?:_|$)/i);
 }
 
 // Alto estándar de la línea U y de la pareja Sink Vanity: 28,75 pulgadas.

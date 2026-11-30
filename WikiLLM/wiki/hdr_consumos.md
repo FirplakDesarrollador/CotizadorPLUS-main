@@ -20,6 +20,11 @@ Archivos:
 
 No toca el motor, el PDF, el Excel ni el optimizador: es una vista de solo lectura.
 
+Al elegir la cotización, la tabla por mueble muestra los valores de tablero y
+canto alineados a la derecha y separados de su referencia. Los consumibles
+aparecen en una tabla propia por mueble y área. Ambas tablas responden al
+buscador y a la cantidad editable.
+
 ## Selector de cotización propio
 
 **La sección tiene SU selector de cotización, independiente del de «Generar desde una
@@ -229,3 +234,5 @@ ExcelJS se carga bajo demanda al pulsar el botón. No se permite exportar un sub
 - [HDR consolidada y Excel continuo](hdr_excel_consolidado.md) — de dónde salen las
   cantidades y los grupos físicos.
 - [Líneas de material suelto](lineas_material_suelto.md) — qué queda fuera del HDR.
+
+En los encabezados DB-FE, la descripción muestra únicamente las gavetas. Usa el conteo de piezas cuando está disponible y conserva el conteo de las variables para despieces históricos sin ese detalle.

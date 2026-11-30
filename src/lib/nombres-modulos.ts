@@ -1,6 +1,7 @@
 import { codigoComercial, type SistemaMedida } from './module-groups';
 import type { UnidadDim } from './engine';
 import { manoValida } from './mano-puerta';
+import { contarEntrepanos, esElementoPlano, etiquetaDescripcion, gavetasDescripcion, puertasDescripcion } from './muebles';
 
 export const esPanel = (pref: string | null | undefined) => /^PN(?:$|[-\d\s])/i.test(String(pref ?? '').trim());
 export function nombrePanel(nota?: string | null): string {
@@ -9,6 +10,9 @@ export function nombrePanel(nota?: string | null): string {
 }
 export function etiquetaTipoModulo(pref: string, nombre?: string | null): string {
   if (esPanel(pref)) return nombrePanel();
+  if (/^OW(?:-MO)?(?:-SF)?$/i.test(pref)) {
+    return `${pref} — Mueble superior abierto${pref.includes('-MO') ? ' para microondas' : ''}${pref.endsWith('-SF') ? ' (sin fondo)' : ''}`;
+  }
   return ['BBLFD', 'BBLFD-D-L/R-SM', 'WBL-D-L/R-SM', 'BLS', 'BLS-RS-SM', 'BOMH-1', 'BOMH-1-FE'].includes(pref)
     ? (nombre ?? pref) : `${pref} — ${nombre ?? ''}`;
 }
@@ -16,7 +20,22 @@ export function descripcionConNotas(linea: { pref?: string | null; descripcion_e
   return esPanel(linea.pref) ? nombrePanel(linea.anotaciones) : [linea.descripcion_es, linea.anotaciones].filter(Boolean).join(' · ');
 }
 
-export type LineaParaNombre = { tipo_mueble_id: string | null; pref?: string | null; codigo_modulo?: string | null; descripcion_es?: string | null; anotaciones?: string | null; largo: number; alto: number; prof: number; unidad_dim: UnidadDim; config?: Record<string, unknown> | null; breakdown?: { vars?: Record<string, number> } | null };
+export function descripcionMueble(
+  pref: string | null | undefined, largo: number, alto: number, prof: number, unidad: UnidadDim,
+  piezas: readonly { pieza: string; cant: number }[], anotaciones?: string | null,
+): string {
+  if (esPanel(pref)) return nombrePanel(anotaciones);
+  const medidas = `${etiquetaDescripcion(pref)} ${largo}x${alto}x${prof} ${unidad}`.trim();
+  if (esElementoPlano(pref)) return medidas;
+  const componentes = [
+    [puertasDescripcion(pref, piezas), 'puerta(s)'],
+    [gavetasDescripcion(piezas), 'gaveta(s)'],
+    [contarEntrepanos(piezas), 'entrepaño(s)'],
+  ] as const;
+  return [medidas, ...componentes.filter(([cantidad]) => cantidad > 0).map(([cantidad, nombre]) => `${cantidad} ${nombre}`)].join(' · ');
+}
+
+export type LineaParaNombre = { tipo_mueble_id: string | null; pref?: string | null; codigo_modulo?: string | null; descripcion_es?: string | null; anotaciones?: string | null; largo: number; alto: number; prof: number; unidad_dim: UnidadDim; config?: Record<string, unknown> | null; breakdown?: { vars?: Record<string, number>; piezas?: { pieza: string; cant: number }[] } | null };
 export type TipoParaNombre = { id: string; pref: string; pref_imperial?: string | null; pref_metrico?: string | null };
 export type TableroParaNombre = { codigo: string; espesor_mm?: number | null };
 
@@ -41,6 +60,13 @@ export function normalizarNombresLineas<T extends LineaParaNombre>(lineas: reado
       manoPuerta: manoValida(cfg.manoPuerta) ? cfg.manoPuerta : undefined,
       nPuertas: overrides.n_puertas ?? linea.breakdown?.vars?.n_puertas,
     });
-    return { ...linea, pref: linea.pref?.trim() ? linea.pref : tipo.pref, codigo_modulo, ...(esPanel(tipo.pref) ? { descripcion_es: nombrePanel(linea.anotaciones) } : {}) };
+    const piezas = linea.breakdown?.piezas;
+    const prefVisible = linea.pref?.trim() || tipo.pref;
+    const descripcion_es = Array.isArray(piezas)
+      ? descripcionMueble(prefVisible, Number(linea.largo), Number(linea.alto), Number(linea.prof), linea.unidad_dim, piezas, linea.anotaciones)
+      : esPanel(tipo.pref) ? nombrePanel(linea.anotaciones)
+      : /^OW(?:-|$)/i.test(tipo.pref) ? linea.descripcion_es?.replace(/\s*·\s*\d+\s+puerta(?:\(s\)|s)?/gi, '') ?? linea.descripcion_es
+      : linea.descripcion_es;
+    return { ...linea, pref: prefVisible, codigo_modulo, descripcion_es };
   });
 }

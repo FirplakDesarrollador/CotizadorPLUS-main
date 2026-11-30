@@ -462,7 +462,7 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
   return (
     <div className="space-y-5">
       <ConsumosAproximados cotizacionId={cotizacionId} opciones={cotizacionOptions} seleccionar={cargarCotizacion}
-        resumen={proyecto?.consumos} cargando={cargando} error={errorProyecto} errores={proyecto?.errores.length ?? 0} />
+        resumen={proyecto?.consumos} tableros={cargado?.tableros ?? tableros} cargando={cargando} error={errorProyecto} errores={proyecto?.errores.length ?? 0} />
       <Seccion titulo="Optimizaciones guardadas" nota="Fecha y hora en America/Bogota. Los guardados son compartidos con el equipo autenticado.">
         {mensajeGuardado&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{mensajeGuardado}</p>}
         {errorGuardado&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{errorGuardado}</p>}

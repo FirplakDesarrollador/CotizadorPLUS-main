@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Campo from '@/components/Campo';
 import Combobox from '@/components/Combobox';
 import type { CotizacionHeader } from '@/lib/cotizaciones';
@@ -30,6 +30,7 @@ export default function HdrConsumos({ cotizaciones }: { cotizaciones: Cotizacion
   const [exportando, setExportando] = useState(false);
   const [texto, setTexto] = useState('');
   const [desperdicio, setDesperdicio] = useState('0');
+  const solicitudActual = useRef(0);
   /** Cantidad editada por fila (`lineaId` → texto del input). Sin entrada = 1. */
   const [cantidades, setCantidades] = useState<Record<string, string>>({});
 
@@ -69,18 +70,19 @@ export default function HdrConsumos({ cotizaciones }: { cotizaciones: Cotizacion
   }
 
   async function handleCotizacionChange(id: string) {
+    const solicitud = ++solicitudActual.current;
     setCotizacionId(id);
     setModulos(null);
     setError(null);
+    setLoading(Boolean(id));
     if (!id) return;
-    setLoading(true);
     try {
       const r = await modulosDeCotizacionAction(id);
-      setModulos(consolidarModulosHdr(r));
+      if (solicitud === solicitudActual.current) setModulos(consolidarModulosHdr(r));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Error al cargar los módulos de la cotización.');
+      if (solicitud === solicitudActual.current) setError(e instanceof Error ? e.message : 'Error al cargar los módulos de la cotización.');
     } finally {
-      setLoading(false);
+      if (solicitud === solicitudActual.current) setLoading(false);
     }
   }
 
@@ -174,27 +176,28 @@ export default function HdrConsumos({ cotizaciones }: { cotizaciones: Cotizacion
               {texto.trim() ? ' en la búsqueda' : ''} · {filas.reduce((s, f) => s + f.piezas, 0).toLocaleString('es-CO')} piezas
             </p>
 
-            <div className="overflow-x-auto">
+            <p className="text-xs text-slate-600 md:hidden">Desliza la tabla para ver los consumos de cada mueble.</p>
+            <div className="overflow-x-auto rounded-lg border border-slate-200" tabIndex={0} aria-label="Tableros y cantos por mueble">
               <table className="w-full text-sm">
+                <caption className="px-3 py-2 text-left font-semibold text-slate-900">Tableros y cantos por mueble</caption>
                 <thead>
                   <tr className="bg-slate-800 text-white text-left">
-                    <th className="py-2 px-2">Mueble</th>
-                    <th className="px-2 text-right" title="Editable. Por defecto 1; la cantidad de la cotización no se usa.">Cantidad</th>
-                    <th className="px-2 text-right">Piezas</th>
-                    <th className="px-2">Tableros por rol y código (m²)</th>
-                    <th className="px-2">Cantos por calibre (m)</th>
-                    <th className="px-2">Consumibles</th>
+                    <th scope="col" className="min-w-44 px-3 py-2">Mueble</th>
+                    <th scope="col" className="px-3 text-right" title="Editable. Por defecto 1; la cantidad de la cotización no se usa.">Cantidad</th>
+                    <th scope="col" className="px-3 text-right">Piezas</th>
+                    <th scope="col" className="min-w-64 px-3">Tableros (m²)</th>
+                    <th scope="col" className="min-w-36 px-3">Cantos (m)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filas.map((f, i) => (
                     <tr key={`${f.clave}-${i}`} className={i % 2 === 1 ? 'bg-slate-100' : 'bg-white'}>
-                      <td className="py-1.5 px-2 align-top">
-                        <span className="font-medium text-slate-900">{f.codigo}</span>
-                        {f.descripcion && <span className="text-slate-700"> {f.descripcion}</span>}
+                      <th scope="row" className="px-3 py-3 text-left align-top font-normal">
+                        <span className="block font-medium text-slate-900">{f.codigo}</span>
+                        {f.descripcion && <span className="block text-xs text-slate-700">{f.descripcion}</span>}
                         {f.area && f.area !== '—' && <div className="text-xs text-slate-500">{f.area}</div>}
-                      </td>
-                      <td className="px-2 text-right align-top">
+                      </th>
+                      <td className="px-3 py-3 text-right align-top">
                         <input
                           type="text"
                           inputMode="decimal"
@@ -207,42 +210,59 @@ export default function HdrConsumos({ cotizaciones }: { cotizaciones: Cotizacion
                           className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm"
                         />
                       </td>
-                      <td className="px-2 text-right align-top">{f.piezas.toLocaleString('es-CO')}</td>
-                      <td className="px-2 align-top">
+                      <td className="px-3 py-3 text-right align-top tabular-nums">{f.piezas.toLocaleString('es-CO')}</td>
+                      <td className="px-3 py-2 align-top">
                         {f.materiales.length === 0 && <span className="text-slate-400">—</span>}
                         {f.materiales.map((m) => (
                           <div
                             key={`${m.rol}-${m.codigo}`}
-                            className="whitespace-nowrap"
+                            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 py-1"
                             title={`${m.rol} · ${m.codigo}: ${fmtM2(m.m2Neto)} m² netos + ${pct.toLocaleString('es-CO', { maximumFractionDigits: 1 })}% de desperdicio`}
                           >
-                            <span className="capitalize text-slate-500">{m.rol}</span>{' '}
-                            <span className="text-slate-600">{m.codigo}</span>{' '}
-                            <span className="font-medium text-slate-900">{fmtM2(m.m2Tableros)}</span>
+                            <span className="break-words text-slate-700"><span className="block text-xs capitalize text-slate-500">{m.rol}</span>{m.codigo}</span>
+                            <span className="text-right font-medium tabular-nums text-slate-900">{fmtM2(m.m2Tableros)}</span>
                           </div>
                         ))}
                       </td>
-                      <td className="px-2 align-top">
+                      <td className="px-3 py-2 align-top">
                         {f.cantos.length === 0 && <span className="text-slate-400">—</span>}
                         {f.cantos.map((c) => (
-                          <div key={c.calibre} className="whitespace-nowrap" title={`${c.calibre}: incluye 5 cm de desperdicio por arista`}>
-                            <span className="text-slate-600">{c.calibre}</span>{' '}
-                            <span className="font-medium text-slate-900">{fmtMl(c.metros)}</span>
-                          </div>
-                        ))}
-                      </td>
-                      <td className="px-2 align-top">
-                        {f.consumibles.length === 0 && <span className="text-slate-400">—</span>}
-                        {f.consumibles.map((c) => (
-                          <div key={c.clave} className="whitespace-nowrap" title={`${c.nombre}: conteo del mueble, sin merma`}>
-                            <span className="text-slate-600">{c.nombre}</span>{' '}
-                            <span className="font-medium text-slate-900">{fmtUnidad(c.valor)}</span>
+                          <div key={c.calibre} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 py-1" title={`${c.calibre}: incluye 5 cm de desperdicio por arista`}>
+                            <span className="text-slate-600">{c.calibre}</span>
+                            <span className="text-right font-medium tabular-nums text-slate-900">{fmtMl(c.metros)}</span>
                           </div>
                         ))}
                       </td>
                     </tr>
                   ))}
                 </tbody>
+              </table>
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full text-sm">
+                <caption className="px-3 py-2 text-left font-semibold text-slate-900">Consumibles por mueble</caption>
+                <thead className="bg-slate-100 text-slate-700">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 text-left">Mueble</th>
+                    <th scope="col" className="px-3 py-2 text-left">Consumible</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2 text-right">Cantidad (und)</th>
+                  </tr>
+                </thead>
+                {filas.filter(f => f.consumibles.length > 0).map(f => (
+                  <tbody key={f.clave} className="border-t border-slate-200">
+                    {f.consumibles.map((c, i) => (
+                      <tr key={c.clave}>
+                        {i === 0 && <th scope="rowgroup" rowSpan={f.consumibles.length} className="px-3 py-2 text-left align-top font-medium">
+                          {f.codigo}
+                          {f.area && f.area !== '—' && <span className="block text-xs font-normal text-slate-500">{f.area}</span>}
+                        </th>}
+                        <td className="px-3 py-2 text-slate-700">{c.nombre}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{fmtUnidad(c.valor)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                ))}
+                {filas.every(f => f.consumibles.length === 0) && <tbody><tr><td colSpan={3} className="px-3 py-2 text-slate-600">Sin consumo registrado.</td></tr></tbody>}
               </table>
             </div>
           </>

@@ -309,3 +309,13 @@ configuraciones declaradas en `DB_TIPOLOGIAS` en Simulador y Cotizaciones.
 Los `entrepano` de la tipología exacta `WLD` llevan canto en sus cuatro lados:
 dos lados largos y dos lados anchos. El ajuste no se extiende a otras familias
 de muebles superiores.
+
+## Descripciones del despiece y del catálogo (2026-11-30)
+
+La revisión local cotejó 136 tipologías activas de la copia de catálogo 0263 y las migraciones posteriores. OW y OW-MO se identifican como superiores abiertos. La migración 0274 corrige sus etiquetas y quita conteos fijos de puertas en tipologías cuyo ancho puede cambiar el número de frentes.
+
+Las descripciones de cotización y HDR cuentan puertas, gavetas y entrepaños sobre las piezas calculadas. Se distinguen los frentes de gaveta de las puertas y las bases y fondos de una misma gaveta. Los datos históricos se proyectan al leer el despiece guardado. Si un OW histórico carece de despiece, se elimina su contador heredado de puertas en la vista.
+
+### Verificación local del cambio
+
+60 pruebas enfocadas aprobaron, incluidas persistencia, proyección histórica, OW3018, HDR y propuesta. Chromium verificó el panel aislado con las tres familias y dos generaciones independientes del PDF FIRPLAK de prueba. Ambas salidas de cinco páginas tuvieron el mismo texto y se revisaron renderizadas. OW apareció con su entrepaño en la programación y el herraje adicional se imprimió por separado con cantidad tres. Para estas verificaciones se usaron datos de prueba y el respaldo local del catálogo. Quedan pendientes la auditoría contra Supabase y la aplicación de la migración 0274.

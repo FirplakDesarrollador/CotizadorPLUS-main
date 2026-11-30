@@ -276,7 +276,7 @@ export function calcularMueble(inp: CalcInput): Breakdown {
         if (pz.rol_tablero === 'frente' && inp.cantoFrentes) cal = inp.cantoFrentes;
         if (pz.rol_tablero === 'caja' && inp.cantoCaja) cal = inp.cantoCaja;
       }
-      if (inp.cantoFrentesEnTodasLasPiezas) {
+      if (inp.cantoFrentesEnTodasLasPiezas || pz.rol_tablero === 'caja_mo') {
         const espFrente = Number(inp.tablerosByCode[inp.preset.frente]?.espesor_mm);
         cal = inp.cantoFrentes || (espFrente === 15 ? '19x1' : '22x1');
       }

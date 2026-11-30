@@ -1,4 +1,4 @@
-import { CLAVE_CONFIG_FAMILIA, familiaMaterialPorPrefijo, type FamiliaMaterial } from './muebles';
+import { CLAVE_CONFIG_FAMILIA, esTwMo, familiaMaterialPorPrefijo, type FamiliaMaterial } from './muebles';
 import { usaTableroGaveta } from './gavetas';
 import { noLlevaCanto } from './cantos';
 
@@ -26,10 +26,11 @@ export function usaFondoMaterialFrente(pref: string | null | undefined): boolean
 }
 
 export function presetMaterialesTipologia(preset: Record<string, string>, pref: string | null | undefined): Record<string, string> {
-  if (!usaCajaMaterialFrente(pref) || !preset.frente) return { ...preset };
+  if ((!usaCajaMaterialFrente(pref) && !esTwMo(pref)) || !preset.frente) return { ...preset };
   // El código de tablero conserva proveedor, sustrato y color; solo cambia
   // el espesor del frente por 6 mm para el espaldar visible del abierto.
   const fondo = preset.frente.replace(/\d+(?:[.,]\d+)?/, '6');
+  if (esTwMo(pref)) return { ...preset, caja_mo: preset.frente, fondo_mo: fondo };
   return { ...preset, caja: preset.frente, refuerzo: preset.frente, fondo };
 }
 
@@ -109,6 +110,7 @@ export function especificacionesProyecto(config: ConfigMaterialesProyecto, catal
     const materiales = seleccion ?? (familia === 'inferior' ? { preset: config.preset, cantoCaja: config.cantoCaja, cantoFrentes: config.cantoFrentes } : undefined);
     if (!materiales?.preset) return [];
     const tieneAbiertos = areas.some(area => area.lineas.some(linea => usaCajaMaterialFrente(linea.pref) && familiaMaterialDelArea(linea.pref, area.nombre) === familia));
+    const tieneTwMo = areas.some(area => area.lineas.some(linea => esTwMo(linea.pref) && familiaMaterialDelArea(linea.pref, area.nombre) === familia));
     const tieneDbFe = areas.some(area => area.lineas.some(linea => /^DB-FE(?:-SF)?$/i.test(linea.pref ?? '') && familiaMaterialDelArea(linea.pref, area.nombre) === familia));
     const tieneFondosFe = areas.some(area => area.lineas.some(linea => /^DB(?:-.*)?-FE(?:-SF)?$/i.test(linea.pref ?? '') && familiaMaterialDelArea(linea.pref, area.nombre) === familia));
     return [{ familia, titulo, filas: [
@@ -118,6 +120,11 @@ export function especificacionesProyecto(config: ConfigMaterialesProyecto, catal
       ['Frentes / paneles / rellenos', descripcionTableroProyecto(materiales.preset.frente, catalogo)],
       ...(tieneAbiertos ? [['Caja / refuerzos de OBFD, OBFD-SM, OSBFD-SM, OW y OW-MO (incluidas variantes sin fondo)', descripcionTableroProyecto(materiales.preset.frente, catalogo)]] : []),
       ...(tieneAbiertos ? [['Fondo de abiertos OBFD, OBFD-SM, OSBFD-SM, OW y OW-MO (6 mm, color del frente; solo con fondo)', descripcionTableroProyecto(presetMaterialesTipologia(materiales.preset, 'OW').fondo, catalogo)]] : []),
+      ...(tieneTwMo ? [
+        ['Caja del vano TW-MO', descripcionTableroProyecto(materiales.preset.frente, catalogo)],
+        ['Fondo del vano TW-MO (6 mm, color del frente)', descripcionTableroProyecto(presetMaterialesTipologia(materiales.preset, 'TW-MO').fondo_mo, catalogo)],
+        ['Canto del vano TW-MO', cantoEfectivo(materiales.preset.frente, materiales.cantoFrentes)],
+      ] : []),
       ['Fondo general (solo donde lleva espaldar; los abiertos usan el fondo indicado arriba)', descripcionTableroProyecto(materiales.preset.fondo, catalogo)],
       ...(tieneFondosFe ? [['Fondo de gavetas DB-FE (todas las variantes; mismo tablero del espaldar)', descripcionTableroProyecto(materiales.preset.fondo, catalogo)]] : []),
       ['Canto de caja', cantoEfectivo(materiales.preset.caja, materiales.cantoCaja)],
@@ -131,6 +138,11 @@ export function especificacionesProyecto(config: ConfigMaterialesProyecto, catal
     const filas: Array<[string, string]> = Object.entries(seleccion.preset ?? {}).filter(([rol]) => rol !== 'gaveta' || usaTableroGaveta(linea.pref)).map(([rol, codigo]) => [etiquetas[rol] ?? rol, descripcionTableroProyecto(linea.config?.preset?.[rol] ?? codigo, catalogo)]);
     if (seleccion.cantoCaja) filas.push(['Canto de caja', cantoEfectivo(linea.config?.preset?.caja, seleccion.cantoCaja)]);
     if (seleccion.cantoFrentes) filas.push(['Canto de frentes', cantoEfectivo(linea.config?.preset?.frente, seleccion.cantoFrentes)]);
+    if (esTwMo(linea.pref) && seleccion.preset?.frente) {
+      const preset = presetMaterialesTipologia(linea.config?.preset ?? seleccion.preset, linea.pref);
+      filas.push(['Caja del vano TW-MO', descripcionTableroProyecto(preset.caja_mo, catalogo)]);
+      filas.push(['Fondo del vano TW-MO (6 mm, color del frente)', descripcionTableroProyecto(preset.fondo_mo, catalogo)]);
+    }
     return filas.length ? [{ familia: familiaMaterialDelArea(linea.pref, area.nombre), titulo: `Selección individual · ${linea.codigo_modulo ?? linea.pref ?? 'Mueble'} · ${area.nombre}`, filas }] : [];
   }));
   return [...generales, ...individuales];

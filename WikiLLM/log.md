@@ -3386,3 +3386,35 @@ Supabase registró `0269_hdr_seguimientos` con la versión `20261126215506`. Se 
 ## [2026-11-27] update | Clasificación de la tapa W-SM-LOC en grupos físicos
 
 Se restaura la clasificación continua de la tapa para permitir la agrupación con UW.
+
+## [2026-11-27] update | Tipología superior TW-MO
+
+Se documentó el vano inferior ajustable, el entrepaño fijo compartido y la puerta basculante calculada.
+
+## [2026-11-27] update | Lectura de consumos y cantidad estimada de tableros
+
+Se añadió el equivalente en tableros por formato en el Optimizador y se separaron los consumibles en Optimizador y HDR.
+
+## [2026-11-27] update | Dos refuerzos traseros para TW-MO
+
+TW-MO conserva el par superior con el nombre Refuerzo trasero. Se retiraron las piezas del vano inferior de la plantilla y su mención de las especificaciones.
+
+## [2026-11-27] update | Ubicación 3D de los refuerzos traseros de TW-MO
+
+El par se monta debajo de la tapa y encima de la base. Ambos conservan el nombre Refuerzo trasero.
+
+## [2026-11-30] update | Descripciones por despiece y herrajes globales por familia
+
+Se revisaron las etiquetas del catálogo y se ajustaron los conteos de las descripciones. Características del proyecto permite activar o desactivar herrajes por rol o para toda la familia de inferiores, superiores y baños. Véanse [catálogo activo](wiki/auditoria_catalogo_activo.md) y [preferencias de herrajes](wiki/preferencias_herrajes_bov.md).
+
+## [2026-11-30] update | Auditoría de roles opcionales de tablero
+
+La simulación de grupos valida los roles de madera que generan piezas. La auditoría mantiene la comprobación de los códigos informados en el preset.
+
+## [2026-11-30] update | Descripción de DB-FE en HDR
+
+Se preservó el encabezado exclusivo de gavetas de DB-FE al incorporar el conteo físico de componentes.
+
+## [2026-11-30] update | Aviso de actualización fuera de la impresión
+
+El PDF omite el aviso de actualización. Se revisaron dos generaciones independientes de KUNDARA y Edificio Santa Barbara.

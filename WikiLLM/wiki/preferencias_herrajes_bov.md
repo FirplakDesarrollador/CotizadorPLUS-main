@@ -110,3 +110,9 @@ Antes de promover LIz → DEV → main se repitieron ambas auditorías estrictas
 11 cotizaciones, 814 módulos, 18 líneas BOV, sin diferencias de precios ni
 herrajes y sin errores de materiales, grupos o conciliación. La selección
 original del DB65 de Condominio V sigue intacta por decisión del usuario.
+
+## Herrajes globales desde Características del proyecto
+
+El panel agrupa por rol y referencia las plantillas de inferiores, superiores y baños del catálogo activo. Cada casilla aplica el rol a toda la familia y los botones aplican todos los roles de esa familia. Las áreas cuyo nombre contiene closet conservan su selección por módulo. Los adicionales de Herrajes / otros siguen su flujo independiente.
+
+El ajuste se guarda en config_default.herrajesProyecto. El recálculo combina la selección global con las exclusiones individuales, conserva ambas y registra la selección efectiva para los consumidores del despiece. Usar selección por módulo retira el ajuste de esa familia y recupera las preferencias de cada módulo. Los controles reutilizan el guardado secuencial de Características. Se recalculan los grupos y totales afectados con las mismas condiciones de fabricación del motor.

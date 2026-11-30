@@ -17,6 +17,7 @@ import { crearGuardadoSecuencial } from '@/lib/guardado-secuencial';
 import UbicacionEditor from './UbicacionEditor';
 import { calcularValoresCotizacion } from '@/lib/valores-cotizacion';
 import { cantidadesInstalacion, type TarifasInstalacion } from '@/lib/instalacion-cotizacion';
+import { agruparHerrajesProyecto } from '@/lib/herrajes-proyecto';
 
 type LineaConfig = {
   preset?: Record<string, string>;
@@ -132,6 +133,7 @@ export default function CotizacionDetalleClient({
         modoFrentes: initialConfig.modoFrentes,
         conHerrajes: initialConfig.conHerrajes,
         herrajesExcl: initialConfig.herrajesExcl,
+        herrajesProyecto: initialConfig.herrajesProyecto,
         npuertas: initialConfig.npuertas,
         ncajones: initialConfig.ncajones,
         nentrepanos: initialConfig.nentrepanos,
@@ -239,6 +241,7 @@ export default function CotizacionDetalleClient({
   const logistica = useMemo(() => entrega.modo ? resumirEntrega(entrega, areasEntrega, tableros) : [], [entrega, areasEntrega, tableros]);
   const unidadesInstalacion = useMemo(() => cantidadesInstalacion([...cocinas, { nombre: 'Sin área', lineas: lineasSinCocina }], tipos), [cocinas, lineasSinCocina, tipos]);
   const recargo = useMemo(() => calcularRecargoEntrega(entregaInicial, ddp, cocinas, Number(cabecera.trm)), [entregaInicial, ddp, cocinas, cabecera.trm]);
+  const herrajesPorFamilia = useMemo(() => agruparHerrajesProyecto(tipos, herrajesByTipo), [tipos, herrajesByTipo]);
 
   async function guardarEntrega(config: ConfigEntrega) {
     const resultado = await guardarEntregaAction(cotizacionId, config);
@@ -310,13 +313,14 @@ export default function CotizacionDetalleClient({
             margenGlobal={margenGlobal}
           >
             <p role="status" className={guardadoMateriales.error ? 'mt-3 text-sm text-red-700' : 'mt-3 text-sm text-slate-600'}>
-              {guardadoMateriales.error || (guardadoMateriales.pendientes ? 'Aplicando materiales a todos los muebles, paneles y fillers…' : 'Materiales guardados y aplicados a los módulos del proyecto.')}
+              {guardadoMateriales.error || (guardadoMateriales.pendientes ? 'Aplicando características del proyecto…' : 'Características aplicadas a los módulos del proyecto.')}
             </p>
             <ProjectConfigPanel
               tableros={tableros}
               cantos={cantos}
               perfiles={perfiles}
               defaults={projectDefaults}
+              herrajesPorFamilia={herrajesPorFamilia}
               onChange={handleProjectDefaultsChange}
             />
             <EntregaPanel config={entrega} areas={areasEntrega} resultados={logistica}

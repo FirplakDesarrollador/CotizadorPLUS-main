@@ -1,5 +1,5 @@
 import type { CotizarResult } from '@/lib/cotizar';
-import { orientarPieza, esElementoPlano, esTipologiaDbFe, puertasDescripcion, contarEntrepanos, familiaMaterialPorPrefijo } from '@/lib/muebles';
+import { orientarPieza, esElementoPlano, esTipologiaDbFe, gavetasDescripcion, puertasDescripcion, contarEntrepanos, familiaMaterialPorPrefijo } from '@/lib/muebles';
 import { indiceALetras } from '@/lib/module-groups';
 import { esTipologiaDbFeHdr, ordenarPiezasHdr } from './ordenPiezas';
 import type { ModuloHDR } from './actions';
@@ -208,11 +208,14 @@ export function construirFilas(res: ResultadoHdr, tableros: Tablero[], pref?: st
 }
 
 export function descripcionModulo(res: CotizarResult, pref?: string): string {
-  if (esTipologiaDbFe(pref)) { const n = Math.round(res.vars.n_cajones ?? 0); return n > 0 ? `${n} GAVETA${n === 1 ? "" : "S"}` : ""; }
+  if (esTipologiaDbFe(pref)) {
+    const gavetas = gavetasDescripcion(res.piezas) || Math.round(res.vars.n_cajones ?? 0);
+    return gavetas > 0 ? `${gavetas} GAVETA${gavetas === 1 ? '' : 'S'}` : '';
+  }
   const partes: string[] = [];
-  const n = (k: string) => Math.round(res.vars[k] ?? 0);
-  if (n('n_cajones') > 0) partes.push(`${n('n_cajones')} GAVETA${n('n_cajones') > 1 ? 'S' : ''}`);
-  const puertas = puertasDescripcion(pref, res.piezas, n('n_puertas'));
+  const gavetas = gavetasDescripcion(res.piezas);
+  if (gavetas > 0) partes.push(`${gavetas} GAVETA${gavetas > 1 ? 'S' : ''}`);
+  const puertas = puertasDescripcion(pref, res.piezas);
   if (puertas > 0) partes.push(`${puertas} PUERTA${puertas > 1 ? 'S' : ''}`);
   const entrepanos = contarEntrepanos(res.piezas);
   if (entrepanos > 0) partes.push(`${entrepanos} ENTREPAÑO${entrepanos > 1 ? 'S' : ''}`);

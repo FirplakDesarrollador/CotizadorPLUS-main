@@ -20,7 +20,7 @@ import Campo from '@/components/Campo';
 import Combobox from '@/components/Combobox';
 import MuebleVisualizer from '@/components/MuebleVisualizer';
 import { TIPS_COTIZADOR } from '@/lib/tooltips';
-import { altoPorDefectoIn, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaMedidasMoHood, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, orientarPieza, nombrePieza, ordenarPiezasDespiece, type SistemaFrente } from '@/lib/muebles';
+import { altoPorDefectoIn, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaMedidasMoHood, esTwMo, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, orientarPieza, nombrePieza, ordenarPiezasDespiece, type SistemaFrente } from '@/lib/muebles';
 import { codigoComercial, codigoGrupo, parseMedida, type SistemaMedida } from '@/lib/module-groups';
 import { presetMaterialesTipologia, usaCajaMaterialFrente, usaFondoMaterialFrente } from '@/lib/materiales-proyecto';
 import { esPanel, nombrePanel, etiquetaTipoModulo } from '@/lib/nombres-modulos';
@@ -259,7 +259,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
 
   if (!isMounted) return null;
 
-  const rolesBase = Array.from(new Set([...(rolesByTipo[tipoId] ?? ['caja', 'frente', 'fondo']).filter(rol => !esTipologiaDbFe(prefMaterial) || rol !== 'gaveta'), ...(usaTableroGaveta(prefMaterial) ? ['gaveta'] : [])]));
+  const rolesBase = Array.from(new Set([...(rolesByTipo[tipoId] ?? ['caja', 'frente', 'fondo']).filter(rol => !rol.endsWith('_mo') && (!esTipologiaDbFe(prefMaterial) || rol !== 'gaveta')), ...(usaTableroGaveta(prefMaterial) ? ['gaveta'] : [])]));
   const roles = usaCajaMaterialFrente(prefMaterial) ? Array.from(new Set([...rolesBase, 'frente'])) : rolesBase;
   const tipoActual = tipos.find((t) => t.id === tipoId);
   const tipoPref = tipoActual?.pref ?? '';
@@ -290,6 +290,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
   const esPCFD = tipoPref === 'PCFD';
   const usaTk = usaTkTorre(tipoPref);
   const usaPuertaSup = usaPuertaSupTorre(tipoPref);
+  const usaTwMo = esTwMo(tipoPref);
   const usaMoPcfd = usaMoTorre(tipoPref);
   const usaDoor = usaPuertaParametrica(tipoPref);
   const puertasActuales = puertasSegunReglas(tipoActual?.reglasPuertas, { largo: parseMedida(largo), alto: parseMedida(alto), prof: parseMedida(prof), unidad }, npuertas === '' ? undefined : Number(npuertas));
@@ -429,6 +430,10 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
       setError('Completa Largo, Alto y Prof con valores mayores que cero.');
       return false;
     }
+    if (usaTwMo && (!(parseMedida(mo) > 0) || !(parseMedida(mo) < parseMedida(alto)))) {
+      setError('Ingresa un alto libre para el microondas menor que el alto del mueble.');
+      return false;
+    }
     if (usaMoHood) {
       const moValue = parseMedida(mo);
       const hoodValue = parseMedida(hood);
@@ -467,6 +472,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
       overrides.horno_alto = convertir(parseMedida(modulo.hornoAlto), unidad, 'in');
     }
     if (usaMoTorre(pref)) overrides.MO = convertir(parseMedida(modulo.mo), unidad, 'in');
+    if (esTwMo(pref)) overrides.MO = convertirExacto(parseMedida(modulo.mo), unidad, 'in');
     if (usaMedidasMoHood(pref)) {
       overrides.MO = convertir(parseMedida(modulo.mo), unidad, 'in');
       overrides.HOOD = convertir(parseMedida(modulo.hood), unidad, 'in');
@@ -863,6 +869,11 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
             <p className="mt-1 text-xs text-slate-500">Parte visible del extractor</p>
           </Field>
         </div>}
+        {usaTwMo && (
+          <Field label={`Alto libre del microondas (${unidad})`}>
+            <input type="text" required value={mo} onChange={(e) => setMo(e.target.value)} className="inp" />
+          </Field>
+        )}
         {usaMoHood && (
           <div className="grid grid-cols-2 gap-2 items-end">
             <Field label="MO">
@@ -950,7 +961,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
         </div>
 
         <div data-tour="opciones" className="grid grid-cols-2 gap-2 items-end">
-          <Field label="Nº puertas (override)"><input type="number" placeholder="auto" disabled={usaHood} value={usaHood ? (tipoActual?.pref === 'TW-SM-HOOD' ? '1' : '2') : npuertas} onChange={(e) => setNpuertas(e.target.value)} className="inp" /></Field>
+          <Field label="Nº puertas (override)"><input type="number" placeholder="auto" disabled={usaHood || usaTwMo} value={usaTwMo ? '1' : usaHood ? (tipoActual?.pref === 'TW-SM-HOOD' ? '1' : '2') : npuertas} onChange={(e) => setNpuertas(e.target.value)} className="inp" /></Field>
           {pideMano && <Field label="Apertura de la puerta (obligatoria)"><select required value={manoPuerta} onChange={e => setStore({ manoPuerta: e.target.value as ManoPuerta | '' })} className="inp"><option value="">Elige L o R</option><option value="L">L</option><option value="R">R</option></select></Field>}
           <Field label="Nº cajones (override)"><input type="number" min={0} step={1} placeholder="auto" value={ncajones} onChange={(e) => { setNcajones(e.target.value); if (esPCFD) setPcfdConfig(''); }} className="inp" /></Field>
           <Field label="Nº entrepaños (override)"><input type="number" min={0} step={1} placeholder="auto" value={nentrepanos} onChange={(e) => { setNentrepanos(e.target.value); if (esPCFD) setPcfdConfig(''); }} className="inp" /></Field>

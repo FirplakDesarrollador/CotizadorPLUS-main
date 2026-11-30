@@ -5,12 +5,11 @@ import { useRouter } from 'next/navigation';
 import { crearCotizacionAction } from './actions';
 import Combobox from '@/components/Combobox';
 import UbicacionCotizacion from '@/components/UbicacionCotizacion';
-import { familiaMaterialPorPrefijo, type FamiliaMaterial } from '@/lib/muebles';
+import { agruparHerrajesProyecto, type HerrajeOpcion } from '@/lib/herrajes-proyecto';
 
 type Tablero = { codigo: string; proveedor: string | null; sustrato: string | null; espesor_mm: number | null; color_nombre: string | null };
 type Perfil = { id: string; nombre: string; valores: Record<string, string> };
 type Tipo = { id: string; pref: string; categoria?: string | null };
-type HerrajeOpcion = { rol: string; codigo: string | null };
 
 interface Props {
   pipelineOrigen?: string;
@@ -151,19 +150,7 @@ function FormularioCotizacion({
     [tableros]
   );
 
-  const herrajesPorFamilia = useMemo(() => {
-    const obtener = (familia: FamiliaMaterial) => {
-      const porRol = new Map<string, HerrajeOpcion>();
-      for (const tipo of tipos) {
-        if (familiaMaterialPorPrefijo(tipo.pref) !== familia) continue;
-        for (const herraje of herrajesByTipo[tipo.id] ?? []) {
-          if (!porRol.has(herraje.rol)) porRol.set(herraje.rol, herraje);
-        }
-      }
-      return [...porRol.values()].sort((a, b) => a.rol.localeCompare(b.rol));
-    };
-    return { inferior: obtener('inferior'), superior: obtener('superior'), banos: obtener('banos') };
-  }, [tipos, herrajesByTipo]);
+  const herrajesPorFamilia = useMemo(() => agruparHerrajesProyecto(tipos, herrajesByTipo), [tipos, herrajesByTipo]);
 
   function toggleHerraje(rol: string, familia: 'inferior' | 'superior' | 'banos') {
     const setter = familia === 'inferior' ? setHerrajesExclInferiores

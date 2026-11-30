@@ -3,6 +3,7 @@ import Combobox from '@/components/Combobox';
 import { useMemo, useState } from 'react';
 import { CLAVE_CONFIG_FAMILIA, ETIQUETA_FAMILIA, FAMILIAS_MATERIAL, type FamiliaMaterial } from '@/lib/muebles';
 import { precioTableroCotizacion, type PreciosTablerosCotizacion } from '@/lib/precios-tableros';
+import { FAMILIAS_HERRAJES, type FamiliaHerrajes, type HerrajeOpcion, type HerrajesProyecto } from '@/lib/herrajes-proyecto';
 
 type Tablero = { codigo: string; proveedor: string | null; sustrato: string | null; espesor_mm: number | null; color_nombre: string | null; precio_m2: number };
 type Perfil = { id: string; nombre: string; valores: Record<string, string> };
@@ -29,6 +30,7 @@ export type ProjectDefaults = {
   modoFrentes?: 'normal' | 'sin_frentes' | 'solo_frentes';
   conHerrajes?: boolean;
   herrajesExcl?: string[];
+  herrajesProyecto?: HerrajesProyecto;
   npuertas?: string;
   ncajones?: string;
   nentrepanos?: string;
@@ -39,6 +41,7 @@ interface ProjectConfigPanelProps {
   cantos: string[];
   perfiles: Perfil[];
   defaults: ProjectDefaults;
+  herrajesPorFamilia: Record<FamiliaHerrajes, HerrajeOpcion[]>;
   onChange: (next: ProjectDefaults) => void;
 }
 
@@ -52,7 +55,7 @@ const ROLE_FIELDS = [
   ['gaveta', 'Tablero Gaveta (15 mm)'],
 ] as const;
 
-export default function ProjectConfigPanel({ tableros, cantos, defaults, onChange }: ProjectConfigPanelProps) {
+export default function ProjectConfigPanel({ tableros, cantos, defaults, herrajesPorFamilia, onChange }: ProjectConfigPanelProps) {
   const legacyMaterials: MaterialDefaults = {
     preset: defaults.preset,
     cantoFrentes: defaults.cantoFrentes,
@@ -124,6 +127,16 @@ export default function ProjectConfigPanel({ tableros, cantos, defaults, onChang
     onChange({ ...defaults, preciosTableros: { ...defaults.preciosTableros, [codigo]: precio } });
   }
 
+  function setHerrajes(familia: FamiliaHerrajes, roles: string[], activo: boolean) {
+    onChange({
+      ...defaults,
+      herrajesProyecto: {
+        ...defaults.herrajesProyecto,
+        [familia]: { ...defaults.herrajesProyecto?.[familia], ...Object.fromEntries(roles.map(rol => [rol, activo])) },
+      },
+    });
+  }
+
   return (
     <div className="mt-4 border-t border-slate-200 pt-4">
       <div className="mb-4">
@@ -164,6 +177,35 @@ export default function ProjectConfigPanel({ tableros, cantos, defaults, onChang
                 </>
               ) : null}
             </section>
+          );
+        })}
+      </div>
+      <h3 className="mt-5 text-sm font-semibold text-slate-900">Herrajes del proyecto</h3>
+      <p className="mb-3 text-xs text-slate-500">Cada cambio se aplica a los módulos actuales y nuevos de la familia.</p>
+      <div className="grid gap-3 lg:grid-cols-3">
+        {FAMILIAS_HERRAJES.map(familia => {
+          const opciones = herrajesPorFamilia[familia];
+          const cambios = defaults.herrajesProyecto?.[familia];
+          const excluidos = new Set(materialesDe(familia).herrajesExcl?.map(rol => rol.toLowerCase()));
+          const roles = opciones.map(({ rol }) => rol);
+          return (
+            <fieldset key={familia} className="rounded-xl border border-slate-200 p-3">
+              <legend className="px-1 text-sm font-semibold text-slate-800">{ETIQUETA_FAMILIA[familia]}</legend>
+              <div className="mb-2 flex flex-wrap gap-2">
+                <button type="button" disabled={!roles.length} onClick={() => setHerrajes(familia, roles, true)} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-50">Activar todos</button>
+                <button type="button" disabled={!roles.length} onClick={() => setHerrajes(familia, roles, false)} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-50">Desactivar todos</button>
+                {cambios && Object.keys(cambios).length > 0 && (
+                  <button type="button" onClick={() => onChange({ ...defaults, herrajesProyecto: { ...defaults.herrajesProyecto, [familia]: {} } })} className="rounded border border-slate-300 px-2 py-1 text-xs">Usar selección por módulo</button>
+                )}
+              </div>
+              {opciones.length === 0 && <p className="text-xs text-slate-500">No hay herrajes configurados.</p>}
+              {opciones.map(({ rol, codigo }) => (
+                <label key={rol} className="flex items-start gap-2 py-1 text-xs text-slate-700">
+                  <input className="mt-0.5" type="checkbox" checked={cambios?.[rol] ?? !excluidos.has(rol)} onChange={e => setHerrajes(familia, [rol], e.target.checked)} />
+                  <span><span className="font-medium capitalize">{rol.replaceAll('_', ' ')}</span>{codigo && <span className="block break-words text-slate-500">{codigo}</span>}</span>
+                </label>
+              ))}
+            </fieldset>
           );
         })}
       </div>

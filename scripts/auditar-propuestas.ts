@@ -40,7 +40,9 @@ async function main() {
         const siguiente = aplicarMaterialesProyecto(input, cfg, catalogo.tiposById[linea.tipo_mueble_id]?.pref, area.nombre);
         siguiente.preset = Object.fromEntries(Object.entries(siguiente.preset).map(([rol, codigo]) => [rol, resolverCodigoTablero(codigo, codigos)]));
         if (JSON.stringify(input.preset) !== JSON.stringify(siguiente.preset) || input.cantoCaja !== siguiente.cantoCaja || input.cantoFrentes !== siguiente.cantoFrentes || !materialesDelDespieceCoinciden(linea.breakdown, siguiente.preset)) materialesDiferentes++;
-        for (const codigo of Object.values(siguiente.preset)) if (!catalogo.tablerosByCode[codigo]) referenciasFaltantes++;
+        // El cálculo del grupo exige un tablero válido para cada rol que genera piezas.
+        // Los roles opcionales sin piezas pueden conservar un código vacío.
+        for (const codigo of Object.values(siguiente.preset)) if (codigo && !catalogo.tablerosByCode[codigo]) referenciasFaltantes++;
         const rows = grupos.get(linea.grupo_id) ?? [];
         rows.push(siguiente);
         grupos.set(linea.grupo_id, rows);

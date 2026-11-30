@@ -193,7 +193,7 @@ export function codigoComercial(input: CodigoComercialInput): string {
   // SMG18 es una convención del segmento comercial, no una lista cerrada de
   // tipologías. Aplica a cualquier familia que declare un segmento SMG.
   const esSmg = prefNormalizado.split('-').includes('SMG');
-  const esTw = prefNormalizado === 'TW';
+  const esTw = prefNormalizado === 'TW' || prefNormalizado === 'TW-MO';
   const esTwSmPush = prefNormalizado === 'TW-SM-PUSH';
   const esTwSmHood = prefNormalizado === 'TW-SM-HOOD';
   let codigo = codigoModulo(blindSinFondo ? prefSinFondo : pref, largo, unidad, sistema);

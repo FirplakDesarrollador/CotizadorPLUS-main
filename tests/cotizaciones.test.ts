@@ -253,6 +253,32 @@ test('cambiar TRM conserva exclusiones individuales en el motor y la fila guarda
   assert.deepEqual(linea.config.herrajesExcluidos, ['pata', 'tornillo']);
 });
 
+test('herrajes globales se aplican a módulos existentes y conservan las preferencias individuales', async () => {
+  tablas.cot_cotizaciones = [{ id: 'q', sistema_medida: 'metrico', config_default: { herrajesProyecto: { superior: { bisagra: false } } } }];
+  tablas.cot_cocinas = [{ id: 'a', cotizacion_id: 'q', nombre: 'Cocina', cantidad: 1 }];
+  tablas.cot_tipos_mueble = [{ id: 'w', pref: 'W' }];
+  tablas.cot_tableros = [{ codigo: 'CLOSET', espesor_mm: 18 }];
+  tablas.cot_grupos_modulos = [{ id: 'g', cocina_id: 'a', cotizacion_id: 'q' }];
+  const linea = { id: 'l', cocina_id: 'a', cotizacion_id: 'q', grupo_id: 'g', tipo_mueble_id: 'w', pref: 'W', posicion_grupo: 1, cantidad: 1,
+    largo: 60, alto: 80, prof: 30, unidad_dim: 'cm' as const,
+    config: { preset: { caja: 'CLOSET' }, herrajesExcluidos: ['manija'] } };
+  tablas.cot_cotizacion_lineas = [linea];
+  assert.deepEqual(await api.sincronizarMaterialesCotizacion('q'), { corregidas: 1, grupos: 1 });
+  assert.deepEqual(ultimosInputs[0].herrajesExcluidos, ['bisagra', 'manija']);
+  assert.deepEqual(linea.config.herrajesExcluidos, ['manija']);
+  assert.deepEqual(api.inputDesdeLinea(linea).herrajesExcluidos, ['bisagra', 'manija']);
+
+  tablas.cot_cotizaciones[0].config_default = { herrajesProyecto: { superior: { bisagra: true, manija: true } } };
+  assert.deepEqual(await api.sincronizarMaterialesCotizacion('q'), { corregidas: 1, grupos: 1 });
+  assert.deepEqual(ultimosInputs[0].herrajesExcluidos, []);
+  assert.deepEqual(linea.config.herrajesExcluidos, ['manija']);
+  assert.deepEqual(await api.sincronizarMaterialesCotizacion('q'), { corregidas: 0, grupos: 0 });
+
+  tablas.cot_cocinas[0].nombre = 'Closet';
+  assert.deepEqual(await api.sincronizarMaterialesCotizacion('q'), { corregidas: 1, grupos: 1 });
+  assert.deepEqual(ultimosInputs[0].herrajesExcluidos, ['manija']);
+});
+
 test('persistencia: los cuatro abiertos heredan el frente global y la segunda sincronización no recalcula', async () => {
   for (const pref of ['OBFD', 'OBFD-SM', 'OSBFD-SM', 'OW']) {
     catalogo.tiposById.w.pref = pref;

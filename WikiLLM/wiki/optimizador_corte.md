@@ -556,3 +556,14 @@ Se comparó el registro original completo antes/después sin diferencias. El
 disco regresó a 4,4 mm y no quedaron copias ni cuentas de QA. Las pruebas de
 presupuesto verifican reducción sin pérdida de claves, rechazo de 151 imágenes
 y aborto si ni la resolución mínima cabe.
+
+### Tableros estimados en consumos aproximados
+
+La tabla muestra referencia, formato de catálogo en centímetros, consumo
+en m² y cantidad en tableros completos. El equivalente divide el área
+estimada por el área nominal del formato y redondea hacia arriba por
+referencia. Si falta el formato, se muestra el área y el equivalente queda
+sin calcular. El resultado puede variar con el plan de corte.
+
+Los consumibles se suman por tipo con las cantidades de línea y las
+repeticiones de área. Tienen una tabla propia junto a las de cantos y herrajes.

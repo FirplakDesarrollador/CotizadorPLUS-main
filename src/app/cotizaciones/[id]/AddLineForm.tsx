@@ -13,8 +13,9 @@ import Campo from '@/components/Campo';
 import { etiquetaTipoModulo } from '@/lib/nombres-modulos';
 import { familiaMaterialDelArea, presetMaterialesTipologia, usaCajaMaterialFrente, usaFondoMaterialFrente } from '@/lib/materiales-proyecto';
 import { TIPS_COTIZADOR } from '@/lib/tooltips';
-import { altoPorDefectoIn, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esElementoPlano, esIndependienteDeFondo, esMuebleSuperior, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, CLAVE_CONFIG_FAMILIA, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaMedidasMoHood, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, type FamiliaMaterial, type SistemaFrente } from '@/lib/muebles';
+import { altoPorDefectoIn, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esElementoPlano, esIndependienteDeFondo, esMuebleSuperior, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, CLAVE_CONFIG_FAMILIA, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaMedidasMoHood, esTwMo, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, type FamiliaMaterial, type SistemaFrente } from '@/lib/muebles';
 import { parseMedida, codigoComercial } from '@/lib/module-groups';
+import type { HerrajesProyecto } from '@/lib/herrajes-proyecto';
 
 type Tipo = { id: string; pref: string; reglasPuertas?: Regla[]; pref_imperial?: string | null; pref_metrico?: string | null; nombre_es: string | null; categoria?: string | null };
 type Tablero = { codigo: string; proveedor: string | null; sustrato: string | null; espesor_mm: number | null; color_nombre: string | null };
@@ -49,6 +50,7 @@ export type ProjectDefaults = {
   doorHand?: 'L' | 'R';
   conHerrajes?: boolean;
   herrajesExcl?: string[];
+  herrajesProyecto?: HerrajesProyecto;
   npuertas?: string;
   ncajones?: string;
   nentrepanos?: string;
@@ -253,7 +255,7 @@ export default function AddLineForm({
   const [error, setError] = useState<string | null>(null);
 
   // Mapeos y opciones
-  const rolesBase = Array.from(new Set([...(rolesByTipo[tipoId] ?? ['caja', 'frente', 'fondo']).filter(rol => !esTipologiaDbFe(prefMaterial) || rol !== 'gaveta'), ...(usaTableroGaveta(prefMaterial) ? ['gaveta'] : [])]));
+  const rolesBase = Array.from(new Set([...(rolesByTipo[tipoId] ?? ['caja', 'frente', 'fondo']).filter(rol => !rol.endsWith('_mo') && (!esTipologiaDbFe(prefMaterial) || rol !== 'gaveta')), ...(usaTableroGaveta(prefMaterial) ? ['gaveta'] : [])]));
   const roles = usaCajaMaterialFrente(prefMaterial) ? Array.from(new Set([...rolesBase, 'frente'])) : rolesBase;
   const prefTipo = tipos.find((t) => t.id === tipoId)?.pref ?? '';
   const fuerzaConFondo = esMuebleSuperior(prefTipo) || esIndependienteDeFondo(prefTipo);
@@ -280,9 +282,12 @@ export default function AddLineForm({
   const usaHood = usaHoodSm(tipo?.pref);
   const usaTk = usaTkTorre(prefTipo);
   const usaPuertaSup = usaPuertaSupTorre(prefTipo);
+  const usaTwMo = esTwMo(prefTipo);
   const usaMoPcfd = usaMoTorre(prefTipo);
   const usaRiel = usaTableroGaveta(prefTipo) || esDB || usaTipologiaDbSmFeSf || usaTipologiaDbSmg || usaTipologiaDbSmgFe || usaTipologiaDbSmgSf || esPCFD;
   const herrajesTipo = herrajesByTipo[tipoId] ?? [];
+  const familiaHerrajes = familiaMaterialDelArea(prefTipo, nombreArea);
+  const herrajesProyecto = familiaHerrajes === 'closet' ? undefined : projectDefaults?.herrajesProyecto?.[familiaHerrajes];
 
   const prefProyecto = (t: Tipo | undefined) => sistemaMedida === 'metrico'
     ? (t?.pref_metrico || t?.pref || '')
@@ -499,7 +504,7 @@ export default function AddLineForm({
       ...(usaMoHood ? [['MO', mo], ['HOOD', hood]] : []),
       ...(usaTk ? [['TK', zocalo]] : []),
       ...(usaPuertaSup ? [['PUERTA SUP', puertaSup]] : []),
-      ...(usaMoPcfd ? [['MO', mo]] : []),
+      ...(usaMoPcfd || usaTwMo ? [['MO', mo]] : []),
     ]
       .filter(([, v]) => Number.isNaN(parseMedida(v as string)));
     if (dimsInvalidas.length > 0) {
@@ -534,7 +539,11 @@ export default function AddLineForm({
     if (nentrepanos !== '') overrides.n_entrepanos = Number(nentrepanos);
     if (zocalo !== '') overrides.zocalo = convertir(parseMedida(zocalo), unidad, 'in');
     if (usaPuertaSup) overrides.PUERTA_SUP = convertir(parseMedida(puertaSup), unidad, 'in');
+    if (usaTwMo && (!(parseMedida(mo) > 0) || !(parseMedida(mo) < parseMedida(alto)))) {
+      setError('Ingresa un alto libre para el microondas menor que el alto del mueble.'); setLoading(false); return;
+    }
     if (usaMoPcfd) overrides.MO = convertir(parseMedida(mo), unidad, 'in');
+    if (usaTwMo) overrides.MO = convertirExacto(parseMedida(mo), unidad, 'in');
     if (nbarras !== '') overrides.n_barras = Number(nbarras);
     if (usaHuecoHorno) {
       overrides.horno_largo = convertir(parseMedida(hornoLargo), unidad, 'in');
@@ -685,6 +694,11 @@ export default function AddLineForm({
             <p className="mt-1 text-xs text-slate-500">Parte visible del extractor</p>
           </L>
         </div>}
+        {usaTwMo && (
+          <L label={`Alto libre del microondas (${unidad})`}>
+            <input type="text" required value={mo} onChange={(e) => setMo(e.target.value)} className="inp" />
+          </L>
+        )}
         {usaMoHood && (
           <div className="grid grid-cols-2 gap-1">
             <L label="MO">
@@ -769,7 +783,7 @@ export default function AddLineForm({
 
         <div className="grid grid-cols-3 gap-1 md:col-span-2">
           <L label="Nº puertas">
-            <input type="number" placeholder="auto" disabled={usaHood} value={usaHood ? (tipo?.pref === 'TW-SM-HOOD' ? '1' : '2') : npuertas} onChange={(e) => setNpuertas(e.target.value)} className="inp" />
+            <input type="number" placeholder="auto" disabled={usaHood || usaTwMo} value={usaTwMo ? '1' : usaHood ? (tipo?.pref === 'TW-SM-HOOD' ? '1' : '2') : npuertas} onChange={(e) => setNpuertas(e.target.value)} className="inp" />
           </L>
           {pideMano && <L label="Apertura de la puerta (obligatoria)"><select required value={manoPuerta} onChange={e => setManoPuerta(e.target.value as ManoPuerta | '')} className="inp"><option value="">Elige L o R</option><option value="L">L</option><option value="R">R</option></select></L>}
           <L label="Nº cajones">
@@ -976,7 +990,9 @@ export default function AddLineForm({
                 <label key={h.rol} className="flex cursor-pointer items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-sm text-slate-700 capitalize">
                   <input
                     type="checkbox"
-                    checked={!herrajesExcl.includes(h.rol)}
+                    checked={herrajesProyecto?.[h.rol.toLowerCase()] ?? !herrajesExcl.includes(h.rol)}
+                    disabled={typeof herrajesProyecto?.[h.rol.toLowerCase()] === 'boolean'}
+                    title={typeof herrajesProyecto?.[h.rol.toLowerCase()] === 'boolean' ? 'Definido en Características del proyecto' : undefined}
                     onChange={() => setHerrajesExcl((actual) => actual.includes(h.rol) ? actual.filter((rol) => rol !== h.rol) : [...actual, h.rol])}
                   />
                   {h.rol}

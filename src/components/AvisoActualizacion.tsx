@@ -51,7 +51,7 @@ export default function AvisoActualizacion() {
   return (
     <div
       role="alert"
-      className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-amber-900"
+      className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-amber-900 print:hidden"
     >
       <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm">
         <span className="font-medium">{MENSAJE}</span>
