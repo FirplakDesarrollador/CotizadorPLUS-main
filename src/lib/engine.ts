@@ -9,6 +9,8 @@
 import type { MontajeConfig } from './visualizacion-config';
 import { noLlevaCanto } from './cantos';
 import { cantidadBisagras } from './bisagras';
+import { gavetasDescripcion, puertasDescripcion } from './muebles';
+import { herrajesFijosDbFe } from './gavetas';
 
 export const IN2CM = 2.54;
 const norm = (s: unknown) => String(s ?? '').toUpperCase().replace(/\s+/g, '');
@@ -83,6 +85,7 @@ export type CalcInput = {
   cantoFrentesEnTodasLasPiezas?: boolean; // abiertos: mismo canto de frente en cada arista existente
   rielCodigo?: string;          // código de riel ('RIELTANDEM', etc.)
   barraCodigo?: string;
+  tipologia?: { pref: string; categoria: string; nombre_es?: string | null; descripcion_es?: string | null };
 };
 
 // Convierte dimensiones de la unidad de entrada a pulgadas (el motor trabaja en pulgadas).
@@ -297,7 +300,8 @@ export function calcularMueble(inp: CalcInput): Breakdown {
       e.edges += cant * de;
     }
     tarugos += cant * Number(pz.tarugos || 0);
-    soportes += cant * Number(pz.soportes || 0);
+    soportes += cant * (inp.tipologia && /^entrepano(?:_|$)/i.test(pz.nombre)
+      ? (lIn > 0 && aIn > 0 ? 4 : 0) : Number(pz.soportes || 0));
     piezasDet.push({
       pieza: pz.nombre, rol: pz.rol_tablero, cant, largoIn: +lIn.toFixed(6), anchoIn: +aIn.toFixed(6), areaCm2: +area.toFixed(2),
       cantoLargos, cantoAnchos, cantoCalibre: cantoCalibreResuelto,
@@ -368,15 +372,49 @@ export function calcularMueble(inp: CalcInput): Breakdown {
   // Herrajes excluidos manualmente por la línea (por rol). Permite Open con/sin bisagras,
   // KF sin hardware, o casos donde el cliente compra ciertos herrajes aparte (Omar/Infinitum).
   const excluidos = new Set((inp.herrajesExcluidos || []).map((r) => String(r).toLowerCase()));
+  const tipo = inp.tipologia;
+  const pref = tipo?.pref ?? '';
+  const inferior = tipo?.categoria === 'inferior';
+  const superior = tipo?.categoria === 'superior';
+  const sinPuertas = /^O(?:W|BFD|SBFD)(?=-|$)/i.test(pref)
+    || /\bsin puertas?\b/i.test(`${tipo?.nombre_es ?? ''} ${tipo?.descripcion_es ?? ''}`);
+  const puertas = sinPuertas ? [] : piezasDet.filter(p => p.largoIn > 0 && p.anchoIn > 0 && puertasDescripcion(pref, [p]) > 0);
+  const nPuertas = puertas.reduce((total, pieza) => total + pieza.cant, 0);
+  const alacena = /^(?:AL|OVPC|PC|PCFD|VPC|WPC)(?:-|$)/i.test(pref) || /\balacena\b/i.test(tipo?.nombre_es ?? '');
+  const sinManijas = vars.gola === 1 || /(?:^|-)SMG?(?:-|$)/i.test(pref);
+  const plantilla = inp.herrajesPlantilla ?? [];
+  const fijados = new Map<string, { codigo: string; cantidad: number }>();
+  if (tipo && inp.herrajesPlantilla) {
+    if (inferior && modo !== 'solo_frentes') {
+      fijados.set('pata', { codigo: 'PATA10AJUST', cantidad: 4 });
+      fijados.set('tornillo', { codigo: 'TORNILLO858', cantidad: 16 });
+    }
+    if (inferior || superior || alacena) {
+      const plantillaBisagras = plantilla.find(h => h.rol === 'bisagra');
+      const paresPlantilla = nPuertas > 0 ? num(plantillaBisagras?.formula_cantidad) || nPuertas : 0;
+      fijados.set('bisagra', { codigo: 'BISAGRAPAR', cantidad: alacena ? cantidadBisagras(puertas, 'BISAGRAPAR', paresPlantilla) : nPuertas });
+    }
+    if (inferior && nPuertas > 0) {
+      fijados.set('manija', { codigo: 'MANIJA415', cantidad: nPuertas > 0 && !sinManijas ? nPuertas + gavetasDescripcion(piezasDet) : 0 });
+    }
+    if (/^DB(?:-|$)/i.test(pref) && modo !== 'solo_frentes') {
+      const fe = herrajesFijosDbFe(pref);
+      const riel = plantilla.find(h => h.rol === 'riel');
+      const codigo = fe ? 'RIELFE500' : inp.rielCodigo ?? riel?.herraje_codigo ?? 'RIELTANDEM';
+      fijados.set('riel', { codigo, cantidad: num(riel?.formula_cantidad) || gavetasDescripcion(piezasDet) || vars.n_cajones || 0 });
+    }
+  }
   let tieneBarraPlantilla = false;
-  for (const hp of (inp.herrajesPlantilla || [])) {
+  for (const hp of plantilla) {
     const rolHerraje = String(hp.rol).toLowerCase();
+    if (fijados.has(rolHerraje)) continue;
+    if (rolHerraje === 'barra' && herrajesFijosDbFe(pref)) continue;
     // Un módulo sin puertas/frentes no puede cotizar manijas ni bisagras.
-    if (!tieneFrentes && HERRAJE_DE_PUERTA.has(rolHerraje)) continue;
+    if ((!tieneFrentes || sinPuertas) && HERRAJE_DE_PUERTA.has(rolHerraje)) continue;
     // Kit de frentes: solo herraje de puerta.
     if (modo === 'solo_frentes' && ESTRUCTURAL.has(rolHerraje)) continue;
     // Sistema de frente gola/SM: conserva bisagras y herrajes funcionales, pero no lleva manijas.
-    if (vars.gola === 1 && rolHerraje === 'manija') continue;
+    if (sinManijas && rolHerraje === 'manija') continue;
     if (excluidos.has(rolHerraje)) continue;
     const esBarra = rolHerraje === 'barra';
     if (esBarra) tieneBarraPlantilla = true;
@@ -390,9 +428,17 @@ export function calcularMueble(inp: CalcInput): Breakdown {
     costoHerrajes += costo;
     herrajesDet.push({ rol: hp.rol, codigo, cant, precio, costo: +costo.toFixed(2) });
   }
+  for (const [rol, { codigo, cantidad }] of fijados) {
+    if (!(cantidad > 0) || (rol !== 'riel' && excluidos.has(rol))) continue;
+    if (!codigo) throw new Error(`Selecciona el tipo de ${rol}.`);
+    const precio = Number(inp.herrajesByCode[codigo]?.precio || 0);
+    const costo = cantidad * precio;
+    costoHerrajes += costo;
+    herrajesDet.push({ rol, codigo, cant: cantidad, precio, costo: +costo.toFixed(2) });
+  }
   // Algunas plantillas heredadas no incluyen la fila de barra. Si el cálculo
   // lleva herrajes y existen traseros de 183mm, se agrega el par estándar.
-  if (paresBarras > 0 && !tieneBarraPlantilla && inp.herrajesPlantilla?.length && modo !== 'solo_frentes' && !excluidos.has('barra')) {
+  if (paresBarras > 0 && !tieneBarraPlantilla && (plantilla.length || fijados.has('riel')) && modo !== 'solo_frentes' && !excluidos.has('barra') && !herrajesFijosDbFe(pref)) {
     if (inp.barraCodigo === '') throw new Error('Selecciona el tipo de barra.');
     const codigo = inp.barraCodigo || 'BARRAEST';
     const precio = Number(inp.herrajesByCode[codigo]?.precio || 0);

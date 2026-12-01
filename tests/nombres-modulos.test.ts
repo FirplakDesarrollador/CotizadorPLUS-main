@@ -5,13 +5,19 @@ import { nombrePanel, etiquetaTipoModulo, descripcionConNotas, descripcionMueble
 import { getModuloValues, moduloFromValues } from '../src/store/simuladorStore';
 import { especificacionesProyecto } from '../src/lib/materiales-proyecto';
 
+test('el selector muestra una sola vez el prefijo visible de BBLFD-SF', () => {
+  const etiqueta = 'BBLFD-D-L/R-SF — Mueble inferior esquinero 1 puerta (sin fondo)';
+  assert.equal(etiquetaTipoModulo('BBLFD-SF', etiqueta), etiqueta);
+});
+
 test('describe el despiece real y corrige una descripción histórica de OW', () => {
   const linea = { tipo_mueble_id: 'ow', pref: 'OW', largo: 30, alto: 18, prof: 12, unidad_dim: 'in' as const,
     descripcion_es: 'OW 30x18x12 in · 2 puerta(s)', breakdown: {
       vars: { n_puertas: 2, n_cajones: 1 }, piezas: [{ pieza: 'entrepano', cant: 1 }, { pieza: 'frente', cant: 0 }],
     } };
   assert.equal(normalizarNombresLineas([linea], [{ id: 'ow', pref: 'OW' }], [], 'imperial')[0].descripcion_es, 'OW 30x18x12 in · 1 entrepaño(s)');
-  assert.equal(etiquetaTipoModulo('OW', 'Texto histórico'), 'OW — Mueble superior abierto');
+  assert.equal(etiquetaTipoModulo('OW', 'Mbl Sup abierto (sin puertas)'), 'OW — Mbl Sup abierto (sin puertas)');
+  assert.equal(etiquetaTipoModulo('OW-MO'), 'OW-MO — Mueble superior abierto para microondas');
   assert.equal(descripcionMueble('DB-2-1INT-SM-FE', 24, 30, 24, 'in', [
     { pieza: 'frente', cant: 2 }, { pieza: 'frente_gaveta_interior', cant: 1 },
     { pieza: 'base_gaveta', cant: 3 }, { pieza: 'fondo_gaveta', cant: 3 },
@@ -30,6 +36,22 @@ test('PN identifica exclusivamente el frente de 15 mm y conserva largo/alto sin 
     assert.equal(codigoComercial({ pref: 'PN', largo: 600, alto: 2300, prof: 18, unidad: 'mm', sistema: 'metrico', espesorCajaMm: caja, espesorFrenteMm: frente }), `PN60230${frente === 15 ? '-15MM' : ''}`);
   }
   assert.equal(codigoComercial({ pref: 'PN', largo: 60, alto: 230, prof: 1.5, unidad: 'cm', sistema: 'metrico', espesorFrenteMm: 15, sistemaFrente: 'gola', dbTipo: 'DB-2S', conFondo: false }), 'PN60230-15MM');
+});
+
+test('proyecta el nombre del catálogo con el despiece, el idioma y los datos históricos', () => {
+  const tipo = { id: 'base', pref: 'BFD-SMG-SF', pref_metrico: 'IP-SMG-SF',
+    nombre_es: 'Mueble inferior con puertas y gola metálica (sin fondo)',
+    nombre_en: 'Base cabinet with doors and metal Gola (without back)' };
+  const historica = { tipo_mueble_id: tipo.id, pref: 'IP-SMG-SF', largo: 60, alto: 76, prof: 58,
+    unidad_dim: 'cm' as const, descripcion_es: 'IP-SMG-SF 60x76x58 cm · 1 puerta(s)', anotaciones: 'Área de lavado' };
+  const conDespiece = { ...historica, breakdown: { piezas: [{ pieza: 'frente', cant: 2 }, { pieza: 'entrepano', cant: 1 }] } };
+  const adicional = { ...historica, config: { clasificacionPdf: 'herrajes_otros' }, descripcion_es: 'Guía adicional' };
+  const [actual, anterior, extra] = normalizarNombresLineas([conDespiece, historica, adicional], [tipo], [], 'metrico');
+  assert.equal(actual.descripcion_es, `${tipo.nombre_es} 60x76x58 cm · 2 puerta(s) · 1 entrepaño(s)`);
+  assert.equal(descripcionConNotas(anterior), `${tipo.nombre_es} 60x76x58 cm · 1 puerta(s) · Área de lavado`);
+  assert.equal(extra, adicional);
+  assert.equal(normalizarNombresLineas([conDespiece], [tipo], [], 'metrico', 'en')[0].descripcion_es,
+    `${tipo.nombre_en} 60x76x58 cm · 2 puerta(s) · 1 entrepaño(s)`);
 });
 
 test('completa medidas no estándar de otras familias sin cambiar W, torres ni piezas planas', () => {

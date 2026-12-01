@@ -8,7 +8,7 @@ import CemaPrintEditor, { type CemaScheduleRow } from './CemaPrintEditor';
 import { normalizarCemaTemplate, type CemaTemplate } from '@/lib/cema-template';
 import FirplakPrintEditor, { type FirplakKitchenRow, type FirplakScheduleRow } from './FirplakPrintEditor';
 import { normalizarFirplakTemplate, type FirplakTemplate } from '@/lib/firplak-template';
-import { herrajesDeLaCotizacion, type HerrajeDeLinea } from '@/lib/herrajes-propuesta';
+import { herrajesDeLaCotizacion, herrajesDelDespiece } from '@/lib/herrajes-propuesta';
 import { grupoDeLinea } from '@/lib/grupos-programacion';
 import { monedasVisibles } from '@/lib/monedas-visibles';
 import { separarPropuesta, totalLineaPropuesta, type LineaPropuesta } from '@/lib/propuesta-cotizacion';
@@ -26,10 +26,11 @@ function precios(l: Linea, trm: number) { const b = l.breakdown ?? {}; const can
 
 export default async function ImprimirPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params; const query = await searchParams;
-  const { cabecera, cocinas, lineasSinCocina } = await getCotizacion(id); if (!cabecera) notFound();
+  const idioma = idiomaDeConsulta(query.lang);
+  const { cabecera, cocinas, lineasSinCocina } = await getCotizacion(id, idioma); if (!cabecera) notFound();
   const propuesta = separarPropuesta(cocinas as Cocina[]);
   // "Print / PDF (English)" abre esta misma ruta con lang=en.
-  const idioma = idiomaDeConsulta(query.lang); const en = idioma === 'en';
+  const en = idioma === 'en';
   const tx = (texto: string | null | undefined) => en ? traducirTexto(texto) : (texto ?? '');
   const entrega = normalizarEntrega(cabecera.entrega);
   const [tableros, parametros] = await Promise.all([
@@ -105,7 +106,7 @@ export default async function ImprimirPage({ params, searchParams }: { params: P
     // que se repite el area.
     const herrajesLineas = propuesta.muebles.flatMap((cocina) => cocina.lineas.map((l) => ({
       cantidad: Number(l.cantidad || 0) * Number(cocina.cantidad ?? 1),
-      herrajes: (Array.isArray(l.breakdown?.herrajes) ? l.breakdown.herrajes : []) as HerrajeDeLinea[],
+      herrajes: herrajesDelDespiece(l.breakdown),
     })));
     const nombresHerrajes = await nombresDeHerrajes(
       herrajesLineas.flatMap((l) => l.herrajes.map((h) => String(h.codigo ?? ''))).filter(Boolean),

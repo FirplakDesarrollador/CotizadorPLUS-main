@@ -234,7 +234,7 @@ export function puertasDescripcion(pref: string | null | undefined, piezas: read
   return piezas.reduce((total, pieza) => {
     const nombre = pieza.pieza.trim().toLowerCase();
     const puerta = /^puerta(?:_|$)/.test(nombre) || nombre === 'frente_canto_puertas_op'
-      || (!soloGavetas && !frenteFijo && nombre === 'frente');
+      || (!soloGavetas && !frenteFijo && /^frente(?:_izq|_der)?$/.test(nombre));
     return total + (puerta ? Math.max(0, Math.round(pieza.cant)) : 0);
   }, 0);
 }

@@ -34,8 +34,8 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 - [Protocolo de cotizaciones y PDF](wiki/protocolo_pdf_cotizaciones.md) - Adicionales, materiales por área closet, auditoría de tableros según el despiece, reparación histórica y doble verificación de impresión.
 - [Mesones de cocina, isla y baño](wiki/mesones_pb_shore.md) - Parámetros por tipo, edición, refuerzo, perforaciones y PDF.
 - [Bisagras por alto de puerta](wiki/bisagras_por_altura.md) - Tramos por hoja, equivalencias de unidades y actualización de cotizaciones y simulador.
-- [Entrega, Incoterm e instalación](wiki/entrega_cotizaciones.md) - Reparto de módulos por cantidad, contenedores, tarifas por zona y supervisión y prorrateo de tráiler según PB Shore.
-- [Motor de Cálculo](wiki/motor_calculo.md) - Algoritmo core, reglas matemáticas, consumibles, soportes por entrepaño, cálculo grupal y recálculo masivo por lotes con precarga de catálogo (`engine.ts` y `cotizar.ts`).
+- [Entrega, Incoterm e instalación](wiki/entrega_cotizaciones.md) - Panel plegable, reparto de módulos por cantidad, contenedores, tarifas por zona y supervisión y prorrateo de tráiler según PB Shore.
+- [Motor de Cálculo](wiki/motor_calculo.md) - Reglas de herrajes por tipología, soportes de entrepaño, consumibles, cálculo grupal y recálculo por lotes.
 - [Optimizador de corte](wiki/optimizador_corte.md) - Consumos en m² y tableros estimados, consumibles por separado, parámetros de planta y reparto de unidades por jornada.
 - [Arquitectura Frontend](wiki/arquitectura_frontend.md) - Rutas Next.js, encabezado, acceso a HDR y Optimizador desde Diseño, Zustand y flujos de cotización.
 - [Aviso de nueva versión](wiki/aviso_actualizacion.md) - Barra superior que informa de una versión nueva, pide actualizar, recarga la página y recuerda el cierre en localStorage.
@@ -46,7 +46,7 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 
 ## Infraestructura de Datos
 
-- [Preferencias de herrajes y BOV](wiki/preferencias_herrajes_bov.md) - Control por familia en Características del proyecto, exclusiones individuales, corrección del DB65 y patas/tornillos BOV.
+- [Preferencias de herrajes y BOV](wiki/preferencias_herrajes_bov.md) - Paneles plegables de materiales y herrajes, control por familia en Características del proyecto, exclusiones individuales, corrección del DB65 y patas/tornillos BOV.
 - [Esquema de Base de Datos](wiki/esquema_base_datos.md) - Tablas, políticas, comprador y configuración persistente de cotizaciones en Supabase.
 - [Clientes de Supabase y la frontera de RLS](wiki/clientes_supabase_rls.md) - Cuándo `createClient()` respeta RLS y cuándo devuelve el cliente elevado; el `catch` demasiado ancho de v1.0.3 y su corrección.
 - [Rieles de Cajón DB](wiki/rieles_db.md) - Catálogo de tipos de riel para muebles DB, mecanismo de override y archivos modificados.
@@ -80,7 +80,7 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 - [Auditoría de precio SBFD30](wiki/auditoria_precio_sbfd30.md) - Conciliación Excel CEMA vs Cotizador PLUS: dónde viven margen/TRM en el Excel, efecto del `config_default` del proyecto sobre el preset, y método para correr `engine.ts` fuera de la app.
 - [Validación contra hojas de ruta](wiki/validacion_hojas_de_ruta.md) - Estudio de 1.937 hojas de ruta reales: DSL de fórmulas de producción, constante interior por espesor, reglas de reparto de frentes DB, modificadores transversales (`O`/`R`/`SM`/`F9`), tipologías sin mapear y errores detectados en la fuente.
 - [Tipologías abiertas BFD y SBFD](wiki/tipologias_abiertas_bfd_sbfd.md) - Clones OBFD/OSBFD y variantes SM que conservan la configuración de origen y excluyen únicamente las piezas de frente.
-- [Auditoría del catálogo activo](wiki/auditoria_catalogo_activo.md) - Auditorías del motor y de las etiquetas del catálogo. OW y variantes abiertas, conteos del despiece y nombres de tipologías paramétricas.
+- [Auditoría del catálogo activo](wiki/auditoria_catalogo_activo.md) - Inventario Excel, sincronización de nombres y estados, y ajustes de etiquetas de catálogo.
 - [Cadena de precio: Excel CEMA vs. app](wiki/cadena_precio_excel_vs_app.md) - Correspondencia fórmula por fórmula de la hoja `Precio` contra `engine.ts`/`cotizar.ts`: parámetros de la columna T, margen global ponderado del proyecto y defectos resueltos.
 
 - [Patron para integrar nuevas tipologias](wiki/patron_integracion_tipologias.md) - Protocolo permanente basado en `B-FE`: crear tipos independientes desde hojas reales, validar geometria/precio, respetar codigos comerciales y documentar migraciones.

@@ -1,5 +1,44 @@
 # Auditoría del catálogo activo (60 tipos)
 
+## Revisión editorial del 2026-12-01
+
+La migración `0276_nombres_y_estados_hoja_tipologias.sql` toma el nombre
+público en español de la primera fila de cada tipología en **Tipologías -
+Herrajes**. Los estados inactivos de la hoja se aplican sin reactivar filas.
+Después de la actualización directa en Supabase, los 160 nombres y los 13
+estados inactivos de la hoja coincidieron. `CLV` pasó a inactiva. `BBLFD-SF`
+quedó fuera de esa actualización porque no aparece en la hoja. La migración
+`0277_etiqueta_bblfd_sf.sql` ajusta su etiqueta visible a
+`BBLFD-D-L/R-SF — Mueble inferior esquinero 1 puerta (sin fondo)`.
+La migración `0278_etiqueta_bfd.sql` ajusta el nombre de `BFD` a
+`Mbl Inf puertas`.
+La migración `0279_etiqueta_bmw_1_fe_sf.sql` incorpora «Riel FE» al nombre
+visible de `BMW-1-FE-SF`.
+
+El [inventario Excel actualizado](../../Tipologias_y_Herrajes.xlsx) contiene
+las 160 tipologías publicadas en Supabase, incluidas las 13 inactivas. El
+detalle conserva las 442 asociaciones y señala las 26 tipologías sin filas
+de plantilla. Las hojas de entrepaños y variables de cantidad documentan las
+fórmulas configuradas. La hoja de reglas del motor local y las columnas de
+revisión editorial indican los cambios disponibles en el repositorio.
+
+La migración `0275_revision_descripciones_tipologias.sql` contrasta las hojas
+**Tipologías - Herrajes** y **Matriz por rol** de
+[`Tipologias_y_Herrajes.xlsx`](../../Tipologias_y_Herrajes.xlsx), del 24 de
+noviembre, con las plantillas posteriores. Aclara las variantes para
+microondas, medio horno, lavaplatos, baño, gola de madera o metálica y rieles
+Full Extension. El conteo de puertas paramétricas se describe según el ancho.
+`BOMH-1-SM` hereda el diseño base; el riel Full Extension corresponde a
+`BOMH-1-FE-SM`. `TW-MO`, posterior al Excel, se describe según la migración
+`0271`. Las variantes `-SF` de los tipos revisados indican que carecen de espaldar.
+
+El detalle, la exportación y la impresión de cotizaciones consultan el nombre
+vigente por ID de tipología. Los conteos se extraen del despiece guardado y la
+impresión en inglés usa el nombre inglés del catálogo. Las líneas históricas
+sin despiece conservan sus detalles guardados. Los adicionales y las notas de
+panel conservan su propio texto. La actualización editorial se aplica en la
+lectura; los importes, materiales, herrajes y versiones guardadas se conservan.
+
 > Actualización 2026-10-19: las tipologías legacy `S`, `SA`, `SBAS`, `SLOC` y
 > `SMO` quedaron inactivas mediante la migración `0192`. Se conservan en base
 > de datos para mantener la integridad de cotizaciones históricas, pero no se

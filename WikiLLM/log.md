@@ -3418,3 +3418,41 @@ Se preservó el encabezado exclusivo de gavetas de DB-FE al incorporar el conteo
 ## [2026-11-30] update | Aviso de actualización fuera de la impresión
 
 El PDF omite el aviso de actualización. Se revisaron dos generaciones independientes de KUNDARA y Edificio Santa Barbara.
+
+## [2026-11-30] update | Secciones plegables en Características del proyecto
+
+Materiales globales, Herrajes del proyecto y Entrega se abren y cierran de forma independiente mediante encabezados nativos.
+
+## [2026-12-01] update | Descripciones de tipologías y cotizaciones
+
+- Se cotejaron los 157 registros del Excel y las referencias de riel de las variantes Full Extension. La migración 0275 revisa 73 prefijos base, incluido TW-MO, y sus variantes activas sin fondo. La fuente registra 103 filas activas cubiertas por esos prefijos.
+- Cotizaciones existentes, exportaciones e impresión toman el nombre vigente del catálogo y los conteos del despiece. Las notas de panel, adicionales, importes y snapshots se conservan.
+- Verificación local con 45 pruebas enfocadas y dos generaciones independientes del PDF general por idioma con datos de prueba. Se revisaron el texto extraído y las páginas renderizadas en Chromium, con el adicional consolidado fuera de muebles y un total conciliado de 620.000 COP. Quedaron pendientes la auditoría contra Supabase y las impresiones de proyectos reales.
+
+## [2026-12-01] update | Reglas de herrajes por tipología
+
+- El cálculo de cotizaciones agrega cuatro patas y dieciséis tornillos 5/8 a inferiores, y un par de bisagras por hoja a inferiores y superiores TW incluidos. Las alacenas conservan los tramos de bisagras según altura. Las tipologías abiertas o descritas como sin puertas omiten bisagras y manijas. SM y SMG omiten manijas.
+- Los entrepaños fabricables, incluidos los fijos, llevan cuatro soportes. DB conserva el riel y contabiliza las barras según el trasero de 183 mm. DB-FE usa RIELFE500 y no agrega barras de Tandem.
+- Se agregaron los soportes al resumen FIRPLAK sin repetir su costo. En dos generaciones independientes por idioma con una cotización de prueba se verificaron 12 pares de bisagras, 24 patas, 96 tornillos, 48 soportes y 4 unidades de un adicional presentado por separado. La auditoría y el recálculo de cotizaciones en Supabase quedan pendientes.
+
+## [2026-12-01] update | Inventario Excel de tipologías y herrajes
+
+- Se actualizó Tipologias_y_Herrajes.xlsx a partir de una consulta de solo lectura en Supabase. Se verificaron 160 tipologías (147 activas, 13 inactivas), 442 asociaciones, 69 referencias del catálogo, 93 registros de entrepaños y 638 reglas de cantidad. Las 26 tipologías sin plantilla tienen una fila explícita en el detalle.
+- El libro conserva los datos publicados y presenta por separado las descripciones de la migración local 0275 y las reglas de cálculo del repositorio. Se compararon los ID, referencias, fórmulas de las asociaciones y precios del XLSX guardado con la consulta.
+
+## [2026-12-01] update | Nombres y estados según la hoja Tipologías - Herrajes
+
+- En Supabase se cotejaron las 160 tipologías de la hoja por ID y prefijo. Se actualizaron 146 nombres públicos en español y se desactivó CLV. La consulta posterior confirmó 160 nombres exactos y 13 estados inactivos.
+- Para BMW-1-SM, PC-MO, PC-SM-SF, W-MO-HOOD y WBL se usó la primera fila de cada grupo. BBLFD-SF está fuera de la hoja. La migración 0276 conserva esta revisión y el selector local usa el nombre de catálogo de OW cuando está disponible.
+
+## [2026-12-01] update | Etiqueta de BBLFD-SF
+
+El nombre público verificado en Supabase es BBLFD-D-L/R-SF — Mueble inferior esquinero 1 puerta (sin fondo). El selector local reconoce el prefijo visible y lo muestra una sola vez. Pasaron nueve pruebas enfocadas.
+
+## [2026-12-01] update | Etiqueta de BFD
+
+Se actualizó y verificó en Supabase el nombre público de BFD como Mbl Inf puertas.
+
+## [2026-12-01] update | Etiqueta de BMW-1-FE-SF
+
+Se actualizó y verificó en Supabase el nombre público Mbl Inf para microondas con 1 gaveta Riel FE (sin fondo).

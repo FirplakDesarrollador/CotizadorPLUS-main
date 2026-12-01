@@ -1,0 +1,96 @@
+-- Revisión editorial basada en Tipologias_y_Herrajes.xlsx (24/11/2026).
+-- Los rieles Full Extension corresponden a la familia FE, no a medidas fijas.
+with textos(pref, nombre_es, nombre_en, detalle_es) as (
+  values
+    ('B', 'Mueble inferior con gaveta y puertas', 'Base cabinet with drawer and doors', 'Una gaveta y puertas según el ancho.'),
+    ('B-FE', 'Mueble inferior con gaveta Full Extension y puertas', 'Base cabinet with full-extension drawer and doors', 'Una gaveta con riel de extracción total y puertas según el ancho.'),
+    ('BBLFD', 'Mueble inferior esquinero ciego con puerta', 'Blind corner base cabinet with door', null),
+    ('BBLFD-D-L/R-SM', 'Mueble inferior esquinero ciego con puerta y gola de madera', 'Blind corner base cabinet with door and wood Gola', null),
+    ('BFD', 'Mueble inferior con puertas y entrepaño', 'Base cabinet with doors and shelf', null),
+    ('BFD-SM', 'Mueble inferior con puertas y gola de madera', 'Base cabinet with doors and wood Gola', null),
+    ('BFD-SMG', 'Mueble inferior con puertas, entrepaño y gola metálica', 'Base cabinet with doors, shelf and metal Gola', null),
+    ('BLS', 'Mueble inferior esquinero Lazy Susan', 'Lazy Susan corner base cabinet', null),
+    ('BLS-RS-SM', 'Mueble inferior esquinero Lazy Susan sin entrepaño', 'Lazy Susan corner base cabinet without shelf', null),
+    ('BMW-1', 'Mueble inferior para microondas con gaveta', 'Microwave base cabinet with drawer', null),
+    ('BMW-1-FE', 'Mueble inferior para microondas con gaveta Full Extension', 'Microwave base cabinet with drawer with full-extension slides', null),
+    ('BMW-1-FE-SM', 'Mueble inferior para microondas con gaveta Full Extension con gola de madera', 'Microwave base cabinet with drawer with full-extension slides and wood Gola', null),
+    ('BMW-1-FE-SMG', 'Mueble inferior para microondas con gaveta Full Extension con gola metálica', 'Microwave base cabinet with drawer with full-extension slides and metal Gola', null),
+    ('BMW-1-SM', 'Mueble inferior para microondas con gaveta con gola de madera', 'Microwave base cabinet with drawer with wood Gola', null),
+    ('BMW-1-SMG', 'Mueble inferior para microondas con gaveta con gola metálica', 'Microwave base cabinet with drawer with metal Gola', null),
+    ('BOMH-1', 'Mueble inferior para medio horno con gaveta', 'Compact oven base cabinet with drawer', null),
+    ('BOMH-1-FE', 'Mueble inferior para medio horno con gaveta Full Extension', 'Compact oven base cabinet with drawer with full-extension slides', null),
+    ('BOMH-1-FE-SM', 'Mueble inferior para medio horno con gaveta Full Extension con gola de madera', 'Compact oven base cabinet with drawer with full-extension slides and wood Gola', null),
+    ('BOMH-1-FE-SMG', 'Mueble inferior para medio horno con gaveta Full Extension con gola metálica', 'Compact oven base cabinet with drawer with full-extension slides and metal Gola', null),
+    ('BOMH-1-SM', 'Mueble inferior para medio horno con gaveta con gola de madera', 'Compact oven base cabinet with drawer with wood Gola', null),
+    ('BOMH-1-SMG', 'Mueble inferior para medio horno con gaveta con gola metálica', 'Compact oven base cabinet with drawer with metal Gola', null),
+    ('BOV-SMG', 'Mueble inferior para horno con gola metálica', 'Oven base cabinet with metal Gola', 'Mueble para horno con espacio superior de 73 mm.'),
+    ('DB-2-1INT-SM', 'Cajonera inferior de 2 gavetas grandes y 1 interior con gola de madera', 'Base cabinet with two large drawers and one inner drawer, wood Gola', null),
+    ('DB-2-1INT-SM-FE', 'Cajonera inferior de 2 gavetas grandes y 1 interior con gola de madera y rieles Full Extension', 'Base cabinet with two large drawers and one inner drawer, wood Gola and full-extension slides', null),
+    ('DB-2-1INT-SMG', 'Cajonera inferior de 2 gavetas grandes y 1 interior con gola metálica', 'Base cabinet with two large drawers and one inner drawer, metal Gola', null),
+    ('DB-2-1INT-SMG-FE', 'Cajonera inferior de 2 gavetas grandes y 1 interior con gola metálica y rieles Full Extension', 'Base cabinet with two large drawers and one inner drawer, metal Gola and full-extension slides', null),
+    ('DB-2-SM', 'Cajonera inferior de 2 gavetas grandes con gola de madera', 'Base cabinet with two large drawers, wood Gola', null),
+    ('DB-2-SM-FE', 'Cajonera inferior de 2 gavetas grandes con gola de madera y rieles Full Extension', 'Base cabinet with two large drawers, wood Gola and full-extension slides', null),
+    ('DB-2-SMG', 'Cajonera inferior de 2 gavetas grandes con gola metálica', 'Base cabinet with two large drawers, metal Gola', null),
+    ('DB-2-SMG-FE', 'Cajonera inferior de 2 gavetas grandes con gola metálica y rieles Full Extension', 'Base cabinet with two large drawers, metal Gola and full-extension slides', null),
+    ('DB-2S-SM', 'Cajonera inferior de 2 gavetas pequeñas con gola de madera', 'Base cabinet with two small drawers, wood Gola', null),
+    ('DB-2S-SM-FE', 'Cajonera inferior de 2 gavetas pequeñas con gola de madera y rieles Full Extension', 'Base cabinet with two small drawers, wood Gola and full-extension slides', null),
+    ('DB-2S-SMG', 'Cajonera inferior de 2 gavetas pequeñas con gola metálica', 'Base cabinet with two small drawers, metal Gola', null),
+    ('DB-2S-SMG-FE', 'Cajonera inferior de 2 gavetas pequeñas con gola metálica y rieles Full Extension', 'Base cabinet with two small drawers, metal Gola and full-extension slides', null),
+    ('DB-3-SM', 'Cajonera inferior de 3 gavetas con gola de madera', 'Base cabinet with three drawers, wood Gola', null),
+    ('DB-3-SM-FE', 'Cajonera inferior de 3 gavetas con gola de madera y rieles Full Extension', 'Base cabinet with three drawers, wood Gola and full-extension slides', null),
+    ('DB-3-SMG', 'Cajonera inferior de 3 gavetas con gola metálica', 'Base cabinet with three drawers, metal Gola', null),
+    ('DB-3-SMG-FE', 'Cajonera inferior de 3 gavetas con gola metálica y rieles Full Extension', 'Base cabinet with three drawers, metal Gola and full-extension slides', null),
+    ('DB-FE', 'Cajonera inferior con rieles Full Extension', 'Base drawer cabinet with full-extension slides', 'La configuración de gavetas depende de la variante seleccionada.'),
+    ('DV', 'Mueble de baño con gavetas', 'Drawer vanity cabinet', null),
+    ('DVE', 'Mueble esquinero de baño con gavetas', 'Corner drawer vanity cabinet', null),
+    ('OBFD', 'Mueble inferior abierto', 'Open base cabinet', null),
+    ('OBFD-SM', 'Mueble inferior abierto con entrepaño y gola de madera', 'Open base cabinet with shelf and wood Gola', null),
+    ('OSBFD-SM', 'Mueble inferior abierto para lavaplatos con gola de madera', 'Open sink base cabinet with wood Gola', 'Cuerpo abierto para lavaplatos sin entrepaño.'),
+    ('OVPC', 'Alacena para horno', 'Oven tower cabinet', null),
+    ('OW', 'Mueble superior abierto', 'Open wall cabinet', 'Superior abierto con entrepaños según la altura.'),
+    ('OW-MO', 'Mueble superior abierto para microondas', 'Open microwave wall cabinet', 'Superior abierto con vano para microondas.'),
+    ('PC', 'Torre/alacena con puertas superiores e inferiores', 'Tower cabinet with upper and lower doors', null),
+    ('PC-MO', 'Torre/alacena con vano para microondas', 'Tower cabinet with microwave opening', null),
+    ('PC-MO-SM', 'Torre/alacena con vano para microondas y gola de madera', 'Tower cabinet with microwave opening with wood Gola', null),
+    ('PC-MO-SMG', 'Torre/alacena con vano para microondas y gola metálica', 'Tower cabinet with microwave opening with metal Gola', null),
+    ('PC-SM', 'Torre/alacena con puertas superiores e inferiores y gola de madera', 'Tower cabinet with upper and lower doors with wood Gola', null),
+    ('PC-SMG', 'Torre/alacena con puertas superiores e inferiores y gola metálica', 'Tower cabinet with upper and lower doors with metal Gola', null),
+    ('PCFD', 'Torre/alacena con puertas de altura completa', 'Full-height door tower cabinet', 'Admite gavetas interiores opcionales.'),
+    ('SBFD', 'Mueble inferior para lavaplatos con puertas', 'Sink base cabinet with doors', null),
+    ('SBFD-SM', 'Mueble inferior para lavaplatos con puertas y gola de madera', 'Sink base cabinet with doors and wood Gola', 'Cuerpo para lavaplatos sin entrepaño.'),
+    ('SBFD-SMG', 'Mueble inferior para lavaplatos con puertas y gola metálica', 'Sink base cabinet with doors and metal Gola', null),
+    ('SVFDH-SMG', 'Mueble inferior para lavamanos con puertas y gola metálica', 'Vanity sink base cabinet with doors and metal Gola', null),
+    ('TW-MO', 'Mueble superior basculante con vano para microondas', 'Lift-up wall cabinet with microwave opening', 'Compartimento superior basculante y vano inferior para microondas, separados por un entrepaño fijo.'),
+    ('TW-SM-HOOD', 'Mueble superior para extractor con puerta basculante y sin manijas', 'Handleless lift-up range hood wall cabinet', null),
+    ('TW-SM-PUSH', 'Mueble superior basculante con apertura por presión', 'Push-to-open lift-up wall cabinet', null),
+    ('UB', 'Mueble inferior con gaveta y puertas (línea U)', 'U-line base cabinet with drawer and doors', null),
+    ('UB-FE', 'Mueble inferior con gaveta Full Extension y puertas (línea U)', 'U-line base cabinet with full-extension drawer and doors', null),
+    ('UDV', 'Mueble de baño con gavetas (línea U)', 'U-line drawer vanity cabinet', null),
+    ('UV', 'Mueble inferior de baño con gaveta y puertas (línea U)', 'U-line vanity base cabinet with drawer and doors', null),
+    ('V', 'Mueble inferior de baño con gaveta y puertas', 'Vanity base cabinet with drawer and doors', null),
+    ('V-FE', 'Mueble inferior de baño con gaveta Full Extension y puertas', 'Vanity base cabinet with full-extension drawer and doors', null),
+    ('W-MO-HOOD', 'Mueble superior para microondas y extractor', 'Wall cabinet for microwave and range hood', null),
+    ('W-SM-HOOD', 'Mueble superior para extractor con puertas batientes y sin manijas', 'Handleless hinged-door range hood wall cabinet', null),
+    ('W-SM-LOC', 'Mueble superior locero sin manijas', 'Handleless dish rack wall cabinet', null),
+    ('W-SM-PUSH', 'Mueble superior sin manijas con apertura por presión', 'Handleless push-to-open wall cabinet', null),
+    ('WBL-D-L/R-SM', 'Mueble superior esquinero ciego con puerta', 'Blind corner wall cabinet with door', null),
+    ('WSM', 'Mueble superior Capilano de 14 pulgadas de profundidad', 'Capilano wall cabinet, 14 inches deep', null)
+), catalogo as (
+  select t.id,
+         x.nombre_es || case when t.pref like '%-SF' then ' (sin fondo)' else '' end as nombre_es,
+         x.nombre_en || case when t.pref like '%-SF' then ' (without back)' else '' end as nombre_en,
+         coalesce(x.detalle_es, x.nombre_es || '.') ||
+           case when t.pref like '%-SF' then ' Variante sin espaldar.' else '' end as descripcion_es
+  from public.cot_tipos_mueble t
+  join textos x on x.pref = regexp_replace(t.pref, '-SF$', '')
+  where t.activo
+)
+update public.cot_tipos_mueble t
+set nombre_es = c.nombre_es,
+    nombre_en = c.nombre_en,
+    descripcion_es = c.descripcion_es,
+    updated_at = now()
+from catalogo c
+where t.id = c.id
+  and (t.nombre_es, t.nombre_en, t.descripcion_es)
+      is distinct from (c.nombre_es, c.nombre_en, c.descripcion_es);

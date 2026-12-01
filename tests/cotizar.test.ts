@@ -17,8 +17,11 @@ test('las tres piezas usan su material de 15 mm y se cuentan una sola vez con su
     assert.deepEqual(r.piezas.map(p=>p.rol),['gaveta','gaveta','gaveta','refuerzo']);
     const madera=r.maderaPorRol.find(m=>m.rol==='gaveta')!;assert.equal(madera.codigo,'G15');assert(Math.abs(madera.costo-madera.m2*250)<.02);
     assert(Math.abs(r.costoMadera-r.maderaPorRol.reduce((s,m)=>s+m.costo,0))<.02);
-    assert.deepEqual(r.herrajes.map(h=>[h.codigo,h.cant,h.precio]),[['RIELSLIMCHI',2,70],['BARRAESTMCTO',1,30]]);
-    const excluido=calcularMueble({...prepared.calc,herrajesExcluidos:['riel','barra']});assert.equal(excluido.costoHerrajes,0);
+    assert.deepEqual(Object.fromEntries(r.herrajes.map(h=>[h.codigo,[h.cant,h.precio]])), {
+      RIELSLIMCHI: [2, 70], BARRAESTMCTO: [1, 30], PATA10AJUST: [4, 0], TORNILLO858: [16, 0],
+    });
+    const excluido=calcularMueble({...prepared.calc,herrajesExcluidos:['riel','barra']});
+    assert.equal(excluido.costoHerrajes,140,'el riel de DB permanece y la barra se puede excluir');
     assert.throws(()=>calcularMueble({...prepared.calc,preset:{...prepared.calc.preset,gaveta:'C18'}}),/15 mm/);
     assert.throws(()=>calcularMueble({...prepared.calc,barraCodigo:''}),/Selecciona el tipo de barra/);
     catalogo.herrajesByCode.RIELFE500={codigo:'RIELFE500',precio:31};

@@ -250,7 +250,8 @@ export const useSimuladorStore = create<SimuladorState>()(
       // v19: refuerzo delantero vertical a 27 mm, sin tarugos graficos.
       // v20: elimina el rail delantero de BOV-SMG/BOV-SMG-SF y recalcula el despiece.
       // v21: vuelve a calcular los resultados con las bisagras por alto de puerta.
-      version: 21,
+      // v22: vuelve a calcular soportes y herrajes según la tipología.
+      version: 22,
       migrate: (persistedState) => {
         const state = (persistedState ?? {}) as Partial<SimuladorState>;
         return {

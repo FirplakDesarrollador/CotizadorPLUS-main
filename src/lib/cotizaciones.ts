@@ -97,17 +97,17 @@ export async function restaurarVersionCotizacion(cotizacionId: string, versionId
 }
 
 // Proyecto con sus cocinas y, dentro de cada cocina, sus módulos (líneas).
-export async function getCotizacion(id: string) {
+export async function getCotizacion(id: string, idioma: 'es' | 'en' = 'es') {
   const sb = await createClient();
   const [{ data: cab }, { data: cocinas }, { data: grupos }, { data: lineas }, tipos, tableros] = await Promise.all([
     sb.from('cot_cotizaciones').select('*').eq('id', id).single(),
     sb.from('cot_cocinas').select('*').eq('cotizacion_id', id).order('orden'),
     sb.from('cot_grupos_modulos').select('*').eq('cotizacion_id', id).order('orden'),
     sb.from('cot_cotizacion_lineas').select('*').eq('cotizacion_id', id).order('orden'),
-    leerCatalogoPaginado<TipoParaNombre>((a, b) => sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico').order('id').range(a, b)),
+    leerCatalogoPaginado<TipoParaNombre>((a, b) => sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico,nombre_es,nombre_en').order('id').range(a, b)),
     leerCatalogoPaginado<TableroParaNombre>((a, b) => sb.from('cot_tableros').select('codigo,espesor_mm').order('codigo').range(a, b)),
   ]);
-  const lineasActuales = normalizarNombresLineas((lineas ?? []) as LineaPersistida[], tipos.data, tableros.data, cab?.sistema_medida === 'metrico' ? 'metrico' : 'imperial');
+  const lineasActuales = normalizarNombresLineas((lineas ?? []) as LineaPersistida[], tipos.data, tableros.data, cab?.sistema_medida === 'metrico' ? 'metrico' : 'imperial', idioma);
   const gruposActuales = (grupos ?? []).map((grupo: { id: string; codigo_grupo?: string | null }) => {
     const miembros = lineasActuales.filter(l => l.grupo_id === grupo.id);
     if (miembros.length && miembros.every(l => l.tipo_mueble_id)) {

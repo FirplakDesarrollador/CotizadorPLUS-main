@@ -99,8 +99,8 @@ export default function EntregaPanel({ config, areas, resultados, instalacion, o
     }
   }
 
-  return <section className="mt-4 rounded-md border border-slate-200 p-4">
-    <h3 className="font-semibold text-slate-900">Entrega</h3>
+  return <details className="mt-4 rounded-md border border-slate-200 p-4">
+    <summary className="cursor-pointer rounded-sm font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-4">Entrega</summary>
     <fieldset disabled={guardando} className="mt-3 space-y-3">
       {instalacion && <InstalacionEntrega unidadesProyecto={unidadesSupervision} config={config.instalacion} datos={instalacion} onChange={instalacion => onChange({ ...config, instalacion })} />}
       <fieldset className="flex gap-4 text-sm">
@@ -197,5 +197,5 @@ export default function EntregaPanel({ config, areas, resultados, instalacion, o
       <button type="button" className="rounded bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50" onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar entrega'}</button>
       {mensaje && <p role="status" className="text-sm">{mensaje}</p>}
     </fieldset>
-  </section>;
+  </details>;
 }

@@ -72,6 +72,8 @@ export type CatalogoPrecompilado = {
     margen_key: string;
     usa_carton: boolean;
     categoria: string;
+    nombre_es?: string | null;
+    descripcion_es?: string | null;
   }>;
   piezasByTipoId: Record<string, unknown[]>;
   reglasByTipoId: Record<string, unknown[]>;
@@ -100,7 +102,7 @@ export async function cargarCatalogoPrecompilado(): Promise<CatalogoPrecompilado
     { data: tableros },
   ] = await Promise.all([
     sb.from('cot_parametros').select('key,value'),
-    sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico,permite_agrupacion,etiquetas_und,margen_key,usa_carton,categoria'),
+    sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico,permite_agrupacion,etiquetas_und,margen_key,usa_carton,categoria,nombre_es,descripcion_es'),
     leerCatalogoPaginado((desde, hasta) => sb.from('cot_piezas_plantilla').select('*').order('orden').order('id').range(desde, hasta)),
     sb.from('cot_reglas_config').select('*').eq('activo', true),
     sb.from('cot_herrajes_plantilla').select('*').order('orden'),
@@ -178,7 +180,7 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
     const sb = await createClient();
     const [{ data: params }, { data: tipoDb }] = await Promise.all([
       sb.from('cot_parametros').select('key,value'),
-      sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico,permite_agrupacion,etiquetas_und,margen_key,usa_carton,categoria').eq('id', inp.tipoId).single(),
+      sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico,permite_agrupacion,etiquetas_und,margen_key,usa_carton,categoria,nombre_es,descripcion_es').eq('id', inp.tipoId).single(),
     ]);
     if (!tipoDb) throw new Error('Tipo de mueble no encontrado');
     tipo = tipoDb as TipoMuebleRow;
@@ -316,7 +318,8 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
   const calc: CalcInput = {
     dims,
     piezas: frentesAjustados.piezas,
-    herrajesPlantilla: inp.conHerrajes ? ((herrajesPlant ?? []) as HerrajePlantilla[]) : [],
+    herrajesPlantilla: inp.conHerrajes ? ((herrajesPlant ?? []) as HerrajePlantilla[]) : undefined,
+    tipologia: tipo,
     reglas: frentesAjustados.reglas,
     preset,
     tablerosByCode,

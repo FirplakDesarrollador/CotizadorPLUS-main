@@ -7,6 +7,15 @@
 
 export type HerrajeDeLinea = { rol?: unknown; codigo?: unknown; cant?: unknown };
 
+export function herrajesDelDespiece(breakdown?: Record<string, unknown> | null): HerrajeDeLinea[] {
+  const base = (Array.isArray(breakdown?.herrajes) ? breakdown.herrajes : []) as HerrajeDeLinea[];
+  const soportes = (breakdown?.cantidadesConsumibles as { soportes?: unknown } | undefined)?.soportes;
+  const codigo = 'SOPORTE ENTREPAÑO METALICO 5MM';
+  return numero(soportes) > 0 && !base.some(h => h.codigo === codigo)
+    ? [...base, { rol: 'soporte', codigo, cant: soportes }]
+    : base;
+}
+
 export type LineaConHerrajes = {
   /** Unidades de esa línea. */
   cantidad: number;

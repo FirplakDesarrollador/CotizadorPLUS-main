@@ -1,5 +1,9 @@
 # Bisagras por alto de puerta
 
+Desde 2026-12-01, esta regla por altura se conserva para las alacenas y torres.
+Los demás inferiores y superiores, incluidos los TW, usan un par por hoja real.
+Las tipologías abiertas o descritas como sin puertas no agregan bisagras ni manijas.
+
 La regla usa el alto efectivo de fabricación de cada hoja. El motor convierte el despiece a milímetros antes de evaluar los límites.
 
 | Alto en mm | Alto en cm | Bisagras por puerta |

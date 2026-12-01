@@ -139,76 +139,78 @@ export default function ProjectConfigPanel({ tableros, cantos, defaults, herraje
 
   return (
     <div className="mt-4 border-t border-slate-200 pt-4">
-      <div className="mb-4">
-        <h3 className="text-sm font-semibold text-slate-900">Materiales globales</h3>
-        <p className="text-xs text-slate-500">Incluye únicamente las familias que forman parte de esta cotización.</p>
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {FAMILIAS_MATERIAL.map((familia) => {
-          const incluida = activas.includes(familia);
-          const materiales = materialesDe(familia);
-          return (
-            <section key={familia} className="space-y-3 rounded-xl border border-slate-200 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className={incluida ? 'text-sm font-semibold text-slate-800' : 'text-sm font-semibold text-slate-400'}>{ETIQUETA_FAMILIA[familia]}</h4>
-                <button type="button" aria-pressed={incluida} onClick={() => toggleFamilia(familia)} className={`rounded-lg border px-2 py-1 text-xs font-medium ${incluida ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-500'}`}>
-                  {incluida ? 'Incluido' : 'Incluir'}
-                </button>
-              </div>
-              {incluida ? (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {ROLE_FIELDS.map(([rol, label]) => {
-                      if (familia === 'superior' && rol === 'gaveta') return null;
-                      const codigo = materiales.preset[rol] ?? '';
-                      const precio = precioTableroCotizacion(codigo, tableros, defaults.preciosTableros);
-                      return (
-                        <F key={rol} label={label}>
-                          <Combobox value={codigo} options={rol === 'gaveta' ? tableroOptions.filter(o => Number(tableros.find(t => t.codigo === o.value)?.espesor_mm) === 15) : tableroOptions} onChange={(value) => setPresetRol(familia, rol, value)} placeholder="Buscar tablero…" allowEmpty emptyLabel="— seleccionar —" />
-                          <PrecioTableroInput key={`${codigo}:${precio ?? ''}`} codigo={codigo} precio={precio} onCommit={setPrecioTablero} />
-                        </F>
-                      );
-                    })}
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <F label="Canto frentes"><select value={materiales.cantoFrentes} onChange={(e) => setMaterial(familia, { cantoFrentes: e.target.value })} className="inp"><option value="">Por defecto</option>{cantos.map((c) => <option key={c} value={c}>{c}</option>)}</select></F>
-                    <F label="Canto caja"><select value={materiales.cantoCaja} onChange={(e) => setMaterial(familia, { cantoCaja: e.target.value })} className="inp"><option value="">Por defecto</option>{cantos.map((c) => <option key={c} value={c}>{c}</option>)}</select></F>
-                  </div>
-                </>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
-      <h3 className="mt-5 text-sm font-semibold text-slate-900">Herrajes del proyecto</h3>
-      <p className="mb-3 text-xs text-slate-500">Cada cambio se aplica a los módulos actuales y nuevos de la familia.</p>
-      <div className="grid gap-3 lg:grid-cols-3">
-        {FAMILIAS_HERRAJES.map(familia => {
-          const opciones = herrajesPorFamilia[familia];
-          const cambios = defaults.herrajesProyecto?.[familia];
-          const excluidos = new Set(materialesDe(familia).herrajesExcl?.map(rol => rol.toLowerCase()));
-          const roles = opciones.map(({ rol }) => rol);
-          return (
-            <fieldset key={familia} className="rounded-xl border border-slate-200 p-3">
-              <legend className="px-1 text-sm font-semibold text-slate-800">{ETIQUETA_FAMILIA[familia]}</legend>
-              <div className="mb-2 flex flex-wrap gap-2">
-                <button type="button" disabled={!roles.length} onClick={() => setHerrajes(familia, roles, true)} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-50">Activar todos</button>
-                <button type="button" disabled={!roles.length} onClick={() => setHerrajes(familia, roles, false)} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-50">Desactivar todos</button>
-                {cambios && Object.keys(cambios).length > 0 && (
-                  <button type="button" onClick={() => onChange({ ...defaults, herrajesProyecto: { ...defaults.herrajesProyecto, [familia]: {} } })} className="rounded border border-slate-300 px-2 py-1 text-xs">Usar selección por módulo</button>
-                )}
-              </div>
-              {opciones.length === 0 && <p className="text-xs text-slate-500">No hay herrajes configurados.</p>}
-              {opciones.map(({ rol, codigo }) => (
-                <label key={rol} className="flex items-start gap-2 py-1 text-xs text-slate-700">
-                  <input className="mt-0.5" type="checkbox" checked={cambios?.[rol] ?? !excluidos.has(rol)} onChange={e => setHerrajes(familia, [rol], e.target.checked)} />
-                  <span><span className="font-medium capitalize">{rol.replaceAll('_', ' ')}</span>{codigo && <span className="block break-words text-slate-500">{codigo}</span>}</span>
-                </label>
-              ))}
-            </fieldset>
-          );
-        })}
-      </div>
+      <details>
+        <summary className="cursor-pointer rounded-sm text-sm font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-4">Materiales globales</summary>
+        <p className="mb-4 mt-2 text-xs text-slate-500">Incluye únicamente las familias que forman parte de esta cotización.</p>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {FAMILIAS_MATERIAL.map((familia) => {
+            const incluida = activas.includes(familia);
+            const materiales = materialesDe(familia);
+            return (
+              <section key={familia} className="space-y-3 rounded-xl border border-slate-200 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className={incluida ? 'text-sm font-semibold text-slate-800' : 'text-sm font-semibold text-slate-400'}>{ETIQUETA_FAMILIA[familia]}</h4>
+                  <button type="button" aria-pressed={incluida} onClick={() => toggleFamilia(familia)} className={`rounded-lg border px-2 py-1 text-xs font-medium ${incluida ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-500'}`}>
+                    {incluida ? 'Incluido' : 'Incluir'}
+                  </button>
+                </div>
+                {incluida ? (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {ROLE_FIELDS.map(([rol, label]) => {
+                        if (familia === 'superior' && rol === 'gaveta') return null;
+                        const codigo = materiales.preset[rol] ?? '';
+                        const precio = precioTableroCotizacion(codigo, tableros, defaults.preciosTableros);
+                        return (
+                          <F key={rol} label={label}>
+                            <Combobox value={codigo} options={rol === 'gaveta' ? tableroOptions.filter(o => Number(tableros.find(t => t.codigo === o.value)?.espesor_mm) === 15) : tableroOptions} onChange={(value) => setPresetRol(familia, rol, value)} placeholder="Buscar tablero…" allowEmpty emptyLabel="— seleccionar —" />
+                            <PrecioTableroInput key={`${codigo}:${precio ?? ''}`} codigo={codigo} precio={precio} onCommit={setPrecioTablero} />
+                          </F>
+                        );
+                      })}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <F label="Canto frentes"><select value={materiales.cantoFrentes} onChange={(e) => setMaterial(familia, { cantoFrentes: e.target.value })} className="inp"><option value="">Por defecto</option>{cantos.map((c) => <option key={c} value={c}>{c}</option>)}</select></F>
+                      <F label="Canto caja"><select value={materiales.cantoCaja} onChange={(e) => setMaterial(familia, { cantoCaja: e.target.value })} className="inp"><option value="">Por defecto</option>{cantos.map((c) => <option key={c} value={c}>{c}</option>)}</select></F>
+                    </div>
+                  </>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+      </details>
+      <details className="mt-4 border-t border-slate-200 pt-4">
+        <summary className="cursor-pointer rounded-sm text-sm font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-4">Herrajes del proyecto</summary>
+        <p className="mb-3 mt-2 text-xs text-slate-500">Cada cambio se aplica a los módulos actuales y nuevos de la familia.</p>
+        <div className="grid gap-3 lg:grid-cols-3">
+          {FAMILIAS_HERRAJES.map(familia => {
+            const opciones = herrajesPorFamilia[familia];
+            const cambios = defaults.herrajesProyecto?.[familia];
+            const excluidos = new Set(materialesDe(familia).herrajesExcl?.map(rol => rol.toLowerCase()));
+            const roles = opciones.map(({ rol }) => rol);
+            return (
+              <fieldset key={familia} className="rounded-xl border border-slate-200 p-3">
+                <legend className="px-1 text-sm font-semibold text-slate-800">{ETIQUETA_FAMILIA[familia]}</legend>
+                <div className="mb-2 flex flex-wrap gap-2">
+                  <button type="button" disabled={!roles.length} onClick={() => setHerrajes(familia, roles, true)} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-50">Activar todos</button>
+                  <button type="button" disabled={!roles.length} onClick={() => setHerrajes(familia, roles, false)} className="rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-50">Desactivar todos</button>
+                  {cambios && Object.keys(cambios).length > 0 && (
+                    <button type="button" onClick={() => onChange({ ...defaults, herrajesProyecto: { ...defaults.herrajesProyecto, [familia]: {} } })} className="rounded border border-slate-300 px-2 py-1 text-xs">Usar selección por módulo</button>
+                  )}
+                </div>
+                {opciones.length === 0 && <p className="text-xs text-slate-500">No hay herrajes configurados.</p>}
+                {opciones.map(({ rol, codigo }) => (
+                  <label key={rol} className="flex items-start gap-2 py-1 text-xs text-slate-700">
+                    <input className="mt-0.5" type="checkbox" checked={cambios?.[rol] ?? !excluidos.has(rol)} onChange={e => setHerrajes(familia, [rol], e.target.checked)} />
+                    <span><span className="font-medium capitalize">{rol.replaceAll('_', ' ')}</span>{codigo && <span className="block break-words text-slate-500">{codigo}</span>}</span>
+                  </label>
+                ))}
+              </fieldset>
+            );
+          })}
+        </div>
+      </details>
       <style>{`.inp{width:100%;border:1px solid #cbd5e1;border-radius:.5rem;padding:.4rem .6rem;font-size:.8rem;background:white}.inp:focus{outline:2px solid #94a3b8;outline-offset:0}`}</style>
     </div>
   );

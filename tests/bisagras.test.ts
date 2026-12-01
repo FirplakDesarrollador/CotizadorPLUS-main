@@ -37,3 +37,38 @@ test('el motor pesa el costo de bisagras por par y conserva exclusiones', () => 
   assert.equal(calcularMueble({ ...calc, modoFrentes: 'sin_frentes' }).costoHerrajes, 0);
   assert.equal(calcularMueble({ ...calc, herrajesExcluidos: ['bisagra'] }).costoHerrajes, 0);
 });
+
+test('la cotización aplica herrajes por tipología y soportes por entrepaño físico', () => {
+  const pieza = (nombre: string, rol_tablero: string, formula_cantidad: string, formula_ancho = 'A') =>
+    ({ nombre, rol_tablero, formula_cantidad, formula_largo: 'L', formula_ancho });
+  const calc: Parameters<typeof calcularMueble>[0] = {
+    dims: { L: 20, A: 1800 / 25.4, P: 18 },
+    piezas: [pieza('puerta', 'frente', '2'), pieza('entrepano', 'caja', '2', 'P'), pieza('entrepano_fijo', 'caja', '1', 'P')],
+    reglas: [], preset: { frente: 'C18', caja: 'C18' }, tablerosByCode: { C18: { codigo: 'C18', precio_m2: 100, espesor_mm: 18 } },
+    herrajesPlantilla: [], herrajesByCode: {}, cantosByCalibre: {}, consumiblesBySelector: { soporte: 45.7 },
+    etiquetasUnd: 0, margen: 0, margenHerraje: 0, trm: 4000, desperdicio: 0,
+  };
+  const resultado = (pref: string, categoria: string, descripcion_es?: string) =>
+    calcularMueble({ ...calc, tipologia: { pref, categoria, descripcion_es } });
+  const roles = (r: ReturnType<typeof calcularMueble>) => Object.fromEntries(r.herrajes.map(h => [h.rol, [h.codigo, h.cant]]));
+  assert.deepEqual(roles(resultado('B', 'inferior')), {
+    pata: ['PATA10AJUST', 4], tornillo: ['TORNILLO858', 16], bisagra: ['BISAGRAPAR', 2], manija: ['MANIJA415', 2],
+  });
+  assert.deepEqual(roles(resultado('B-SMG-SF', 'inferior')), {
+    pata: ['PATA10AJUST', 4], tornillo: ['TORNILLO858', 16], bisagra: ['BISAGRAPAR', 2],
+  });
+  assert.deepEqual(roles(resultado('TW', 'superior')), { bisagra: ['BISAGRAPAR', 2] });
+  assert.deepEqual(roles(resultado('PC-MO', 'inferior')).bisagra, ['BISAGRAPAR', 3]);
+  const abierto = resultado('B', 'inferior', 'Mueble sin puerta');
+  assert.deepEqual(Object.keys(roles(abierto)), ['pata', 'tornillo']);
+  assert.equal(abierto.cantidadesConsumibles.soportes, 12);
+  assert.ok(Math.abs(abierto.consumibles.soportes - 548.4) < 0.001);
+
+  const piezas = [pieza('base_gaveta', 'caja', '2'), pieza('trasero_gaveta', 'caja', '2', '183/25.4')];
+  const db = (pref: string) => calcularMueble({ ...calc, piezas, tipologia: { pref, categoria: 'inferior' },
+    rielCodigo: 'RIELTANDEM', herrajesExcluidos: ['riel'] });
+  assert.deepEqual(roles(db('DB')).riel, ['RIELTANDEM', 2]);
+  assert.deepEqual(roles(db('DB')).barra, ['BARRAEST', 2]);
+  assert.deepEqual(roles(db('DB-2-SMG-FE-SF')).riel, ['RIELFE500', 2]);
+  assert.equal(roles(db('DB-2-SMG-FE-SF')).barra, undefined);
+});
