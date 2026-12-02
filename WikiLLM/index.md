@@ -37,6 +37,7 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 - [Entrega, Incoterm e instalación](wiki/entrega_cotizaciones.md) - Panel plegable, reparto de módulos por cantidad, contenedores, tarifas por zona y supervisión y prorrateo de tráiler según PB Shore.
 - [Motor de Cálculo](wiki/motor_calculo.md) - Reglas de herrajes por tipología, soportes de entrepaño, consumibles, cálculo grupal y recálculo por lotes.
 - [Optimizador de corte](wiki/optimizador_corte.md) - Consumos en m² y tableros estimados, consumibles por separado, parámetros de planta y reparto de unidades por jornada.
+- [Seccionadoras del optimizador](wiki/seccionadoras.md) - Selector Huahua HP280 / Holz-Her 6120P / SCM Sigma Prima 67P: ficha fija, perfil editable por máquina (fases, primer corte, refilado por lado y de 2.ª/3.ª fase), límites de pila y niveles, alertas de lámina.
 - [Arquitectura Frontend](wiki/arquitectura_frontend.md) - Rutas Next.js, encabezado, acceso a HDR y Optimizador desde Diseño, Zustand y flujos de cotización.
 - [Aviso de nueva versión](wiki/aviso_actualizacion.md) - Barra superior que informa de una versión nueva, pide actualizar, recarga la página y recuerda el cierre en localStorage.
 - [Sistema de Undo/Redo](wiki/sistema_undo_redo.md) - Historial temporal de estados, captura de atajos de teclado y notificaciones.

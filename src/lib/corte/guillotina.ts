@@ -12,7 +12,7 @@
 // No busca el óptimo matemático —es inviable— sino un acomodo bueno: prueba
 // varias heurísticas de ordenación y se queda con la mejor según el criterio de
 // planta. Siempre se informa el mínimo teórico para saber a qué distancia quedó.
-import type { ConfigOptimizador, FormatoLamina } from './config';
+import { refilosFases, refilosLamina, type ConfigOptimizador, type FormatoLamina } from './config';
 import { areaConSierra, medidaParaCorte, type MedidaCorte } from './medida-corte';
 
 export type PiezaCorte = {
@@ -136,10 +136,13 @@ export function optimizarMaterial(
   formato: FormatoLamina,
   cfg: ConfigOptimizador,
 ): PlanMaterialCorte {
-  const X1 = formato.largoMm - cfg.refiladoMm;
-  const Y1 = formato.anchoMm - cfg.refiladoMm;
-  const utilL = X1 - cfg.refiladoMm;
-  const utilA = Y1 - cfg.refiladoMm;
+  // Zona útil: la lámina menos el refilado de cada lado. x corre a lo largo (izquierdo →
+  // derecho) e y a lo ancho (superior → inferior), como en el esquema.
+  const R = refilosLamina(cfg);
+  const X1 = formato.largoMm - R.derecho;
+  const Y1 = formato.anchoMm - R.inferior;
+  const utilL = X1 - R.izquierdo;
+  const utilA = Y1 - R.superior;
   const areaLamina = formato.largoMm * formato.anchoMm;
 
   // Una medida, un número de esquema. Las más grandes primero, como en la hoja de planta.
@@ -148,7 +151,7 @@ export function optimizarMaterial(
   for (const p of piezas) {
     const cantidad = Math.round(p.cantidad);
     if (!(cantidad > 0) || !(p.largoMm > 0) || !(p.anchoMm > 0)) continue;
-    const medida = medidaParaCorte(p, formato, cfg.refiladoMm, p.girable);
+    const medida = medidaParaCorte(p, formato, R, p.girable);
     if (!medida) {
       noCaben.push({ etiqueta: p.etiqueta, largoMm: p.largoMm, anchoMm: p.anchoMm, cantidad });
       continue;
@@ -188,15 +191,15 @@ export function optimizarMaterial(
 
   // Varias heurísticas; se queda la que use menos láminas y, a igualdad, la que
   // deje el hueco libre más grande (el criterio de planta: un solo sobrante útil).
-  const caja = { X0: cfg.refiladoMm, Y0: cfg.refiladoMm, X1, Y1 };
+  const caja = { X0: R.izquierdo, Y0: R.superior, X1, Y1 };
   const laminasIdeal = Math.max(1, Math.ceil(
-    grupos.reduce((t, g) => t + g.cantidad * areaConSierra(g, formato, cfg.refiladoMm, cfg.discoMm), 0) / (utilL * utilA),
+    grupos.reduce((t, g) => t + g.cantidad * areaConSierra(g, formato, R, cfg.discoMm), 0) / (utilL * utilA),
   ));
   const { mejor, iteraciones } = buscarAcomodo(unidades, caja, cfg, laminasIdeal);
   const laminas = mejor ?? [];
   if (!laminas.length) return vacio;
 
-  const patrones = agruparPatrones(laminas.map((lam) => aPatron(lam, { X1, Y1 }, areaLamina, cfg)));
+  const patrones = agruparPatrones(laminas.map((lam) => aPatron(lam, caja, areaLamina, cfg)));
   // Ordena para que el sobrante quede al final: la lámina menos llena, la última.
   patrones.sort((a, b) => b.areaPiezasMm2 - a.areaPiezasMm2);
   const areaLaminasMm2 = laminas.length * areaLamina;
@@ -288,7 +291,10 @@ function buscarAcomodo(
 
   // El primer corte puede ir a lo largo o a lo ancho de la lámina (la Holz-Her gira
   // la lámina): se prueban las dos, porque cuál gana depende de las medidas.
-  const orientaciones: Orientacion[] = cfg.giraLamina ? ['largo', 'ancho'] : ['largo'];
+  // `primerCorte` fija la dirección; en `libre` decide el giro de la lámina.
+  const orientaciones: Orientacion[] = cfg.primerCorte === 'largo' ? ['largo']
+    : cfg.primerCorte === 'ancho' ? ['ancho']
+      : cfg.giraLamina ? ['largo', 'ancho'] : ['largo'];
 
   // Con `heuristicasMax` se corren solo las primeras: la busqueda de reparto acomoda
   // miles de dias y no puede pagarlas todas cada vez.
@@ -533,14 +539,17 @@ function colocar(
 
   // 3. Franja nueva: o la más baja (gasta poco alto) o la más alta que quepa (permite
   // meter muchas piezas de canto). La heurística decide cuál se prueba.
+  // Cada tira nueva pierde el refilado de 2.ª fase en su inicio (a lo largo) y el de
+  // 3.ª fase en su borde (a lo alto): son los recortes que escuadran la tira y sus columnas.
+  const { fase2, fase3 } = refilosFases(cfg);
   const cabenNuevas = orientaciones
-    .filter(([l, a]) => l <= caja.X1 - caja.X0 + 0.01 && lam.yLibre + a <= caja.Y1 + 0.01)
+    .filter(([l, a]) => l <= caja.X1 - caja.X0 - fase2 + 0.01 && lam.yLibre + fase3 + a <= caja.Y1 + 0.01)
     .sort((p, q) => (franjaNueva === 'baja' ? p[1] - q[1] : q[1] - p[1]));
   const elegida = cabenNuevas[0];
   if (!elegida) return null;
 
   const [l, a] = elegida;
-  const franja: Franja = { y: lam.yLibre, alto: a, x: caja.X0, idx: lam.franjas.length, items: [], columnas: [] };
+  const franja: Franja = { y: lam.yLibre + fase3, alto: a, x: caja.X0 + fase2, idx: lam.franjas.length, items: [], columnas: [] };
   lam.franjas.push(franja);
   lam.yLibre = franja.y + a + k;
   return abrirColumna(u, lam, franja, l, a, k);
@@ -661,14 +670,15 @@ function empacarMochila(
   const pesos = tipos.map((t) => (pesosGrupo?.get(t.unidades[0].grupo) ?? 1) * (azar ? 1 + (azar() - 0.5) * 0.6 : 1));
   const quedan = () => tipos.some((t) => t.unidades.length > 0);
   const exacta = cfg.nivelesCorte < 3;
-  const largoUtil = caja.X1 - caja.X0;
+  const { fase2, fase3 } = refilosFases(cfg);
+  const largoUtil = caja.X1 - caja.X0 - fase2;
   const k = cfg.discoMm;
   const laminas: Lamina[] = [];
 
   while (quedan()) {
     const lam: Lamina = { franjas: [], usado: 0, yLibre: caja.Y0, transpuesta };
     for (;;) {
-      const altoLibre = caja.Y1 - lam.yLibre;
+      const altoLibre = caja.Y1 - lam.yLibre - fase3;
       // Pieza que define la franja.
       let guia: { t: TipoPendiente; l: number; a: number } | null = null;
       const candidatas: { t: TipoPendiente; l: number; a: number }[] = [];
@@ -735,7 +745,7 @@ function empacarMochila(
       });
       const usados = mochilaFranja(opciones, largoUtil - guia.l - k, k);
 
-      const franja: Franja = { y: lam.yLibre, alto: h, x: caja.X0, idx: lam.franjas.length, items: [], columnas: [] };
+      const franja: Franja = { y: lam.yLibre + fase3, alto: h, x: caja.X0 + fase2, idx: lam.franjas.length, items: [], columnas: [] };
       lam.franjas.push(franja);
       lam.yLibre = franja.y + h + k;
       abrirColumna(guia.t.unidades.pop()!, lam, franja, guia.l, guia.a, k);
@@ -800,9 +810,11 @@ const cortesAprox = (laminas: Lamina[]) =>
 // banda final sin usar. Se calcula en el sistema de la lámina acomodada y, si estaba
 // transpuesta, se devuelve a la orientación física.
 function aPatron(
-  lam: Lamina, bordeReal: { X1: number; Y1: number }, areaLamina: number, cfg: ConfigOptimizador,
+  lam: Lamina, bordeReal: Caja, areaLamina: number, cfg: ConfigOptimizador,
 ): Patron {
-  const borde = lam.transpuesta ? { X1: bordeReal.Y1, Y1: bordeReal.X1 } : bordeReal;
+  const borde = lam.transpuesta
+    ? { X0: bordeReal.Y0, Y0: bordeReal.X0, X1: bordeReal.Y1, Y1: bordeReal.X1 }
+    : bordeReal;
   const colocaciones = lam.franjas.flatMap((f) => f.items);
   const areaPiezasMm2 = colocaciones.reduce((s, c) => s + c.largoMm * c.anchoMm, 0);
   const sobrantes: Sobrante[] = [];
@@ -818,7 +830,7 @@ function aPatron(
   }
   const yFin = Math.max(...lam.franjas.map((f) => f.y + f.alto), 0) + cfg.discoMm;
   const alto = borde.Y1 - yFin;
-  if (alto > 1) sobrantes.push(sobrante(cfg.refiladoMm, yFin, borde.X1 - cfg.refiladoMm, alto, cfg));
+  if (alto > 1) sobrantes.push(sobrante(borde.X0, yFin, borde.X1 - borde.X0, alto, cfg));
 
   const patron: Patron = {
     repeticiones: 1, colocaciones, sobrantes,
@@ -845,12 +857,12 @@ function transponer(p: Patron): Patron {
  */
 export function validarPatron(p: Patron, formato: FormatoLamina, cfg: ConfigOptimizador): string[] {
   const errores: string[] = [];
-  const r = cfg.refiladoMm;
+  const r = refilosLamina(cfg);
   const tol = 0.05;
   const cs = p.colocaciones;
   for (const c of cs) {
-    if (c.x < r - tol || c.y < r - tol
-      || c.x + c.largoMm > formato.largoMm - r + tol || c.y + c.anchoMm > formato.anchoMm - r + tol) {
+    if (c.x < r.izquierdo - tol || c.y < r.superior - tol
+      || c.x + c.largoMm > formato.largoMm - r.derecho + tol || c.y + c.anchoMm > formato.anchoMm - r.inferior + tol) {
       errores.push(`Pieza ${c.etiqueta} fuera de la zona útil en (${c.x}, ${c.y})`);
     }
   }

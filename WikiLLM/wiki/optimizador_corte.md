@@ -34,6 +34,9 @@ desperdicio ≤ 15 % por material, pocos sobrantes y, si queda uno, en la últim
 Consecuencia de diseño: la pila obliga a priorizar **patrones repetidos** (láminas idénticas en
 múltiplos de 3 o 4) y a contar los cortes por pila. Detalle en `docs/plan_optimizador_corte.md` §4.1.
 
+Desde 2026-12-01 la máquina se elige entre Huahua HP280, Holz-Her TECTRA 6120P y SCM Sigma
+Prima 67P; cada una tiene ficha fija y parámetros editables propios. Ver [seccionadoras.md](seccionadoras.md).
+
 ## Fase 1 implementada (2026-10-07): pestaña Optimizador
 - Ruta `/optimizador` (solo admin), en el menú entre HDR y Manual (`src/components/AppHeader.tsx`).
 - Parámetros de planta en `cot_parametros.optimizador` (migración `0180`, aplicada). Se leen y

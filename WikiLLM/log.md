@@ -3456,3 +3456,11 @@ Se actualizó y verificó en Supabase el nombre público de BFD como Mbl Inf pue
 ## [2026-12-01] update | Etiqueta de BMW-1-FE-SF
 
 Se actualizó y verificó en Supabase el nombre público Mbl Inf para microondas con 1 gaveta Riel FE (sin fondo).
+
+## [2026-12-01] update | Selector de seccionadora en el optimizador
+
+El campo Máquina pasa a ser un selector de Huahua HP280, Holz-Her TECTRA 6120P y SCM Sigma Prima 67P. Cada máquina tiene ficha fija (altura de paquete, niveles, lámina máxima) y perfil editable propio; la pila y los niveles se limitan a la ficha. Ver [seccionadoras.md](wiki/seccionadoras.md).
+
+## [2026-12-01] update | Fases y refilados editables por seccionadora
+
+Cada máquina guarda fases de corte (2 a su máximo), dirección del primer corte, refilado por lado y refilados de 2.ª y 3.ª fase. El motor, la secuencia de cortes, la lista y el Excel los usan. Ver [seccionadoras.md](wiki/seccionadoras.md).

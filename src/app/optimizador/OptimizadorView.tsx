@@ -1,12 +1,16 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Combobox from '@/components/Combobox';
 import Campo from '@/components/Campo';
 import type { CotizacionHeader } from '@/lib/cotizaciones';
 import {
-  CRITERIOS, dimsDesdeCodigoFormato, normalizarConfig, normalizarFormato,
+  CRITERIOS, cambiarMaquina, dimsDesdeCodigoFormato, normalizarConfig, normalizarFormato,
   type ConfigOptimizador, type CriterioOptimizacion,
 } from '@/lib/corte/config';
+import {
+  LADOS_REFILADO, MAQUINAS, MAQUINA_IDS, PRIMER_CORTE, esMaquinaId, laminasMaxPorPila, laminasRecomendadasPorPila,
+  type LadoRefilado, type PrimerCorte,
+} from '@/lib/corte/maquinas';
 import { construirListaCorte, type TableroInfo } from '@/lib/corte/lista';
 import { ETIQUETA_GRUPO, GRUPOS_OPTIMIZADOR, resumenPorGrupo, type GrupoOptimizador } from '@/lib/corte/clasificacion';
 import { planDiarioDeCorte, type PlanDiario } from '@/lib/corte/plan-diario';
@@ -457,6 +461,12 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
     set('criterio', arr);
   };
   const labelCriterio = (k: CriterioOptimizacion) => CRITERIOS.find((c) => c.key === k)?.label ?? k;
+  // Ficha fija de la seccionadora elegida: limita la pila y los niveles de corte.
+  const ficha = MAQUINAS[cfg.maquinaId] ?? MAQUINAS[normalizarConfig(cfg).maquinaId];
+  const setLado = (lado: LadoRefilado, v: string) => setCfg((c) => ({
+    ...c, refiladoLados: { ...c.refiladoLados, [lado]: v.trim() === '' ? null : num(v) },
+  }));
+  const discoFueraDeRango = cfg.discoMm < ficha.discoRangoMm[0] || cfg.discoMm > ficha.discoRangoMm[1];
   const texturaDefault = cfg.texturas[0]?.nombre ?? '';
 
   return (
@@ -530,7 +540,7 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
             <div>
               <h3 className="text-sm font-semibold text-slate-800 mb-1">Resumen por material</h3>
               <p className="text-xs text-slate-500 mb-2">
-                Láminas mínimas = área de piezas (con {fmt(cfg.discoMm, 1)} mm de sierra) ÷ área útil de la lámina (con {fmt(cfg.refiladoMm, 1)} mm de refilado).
+                Láminas mínimas = área de piezas (con {fmt(cfg.discoMm, 1)} mm de sierra) ÷ área útil de la lámina (descontando el refilado de cada lado).
                 Máx. láminas = cuántas se pueden usar sin pasar del {fmt(cfg.desperdicioMaxPct)} % de desperdicio.
               </p>
               <div className="overflow-x-auto">
@@ -651,19 +661,74 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* ---------------- 2. Seccionadora ---------------- */}
-        <Seccion titulo="Seccionadora y lámina" nota="Condiciones confirmadas por producción el 07-10-2026. Los niveles de corte son provisionales.">
+        <Seccion titulo="Seccionadora y lámina" nota={ficha.estadoParametros}>
           <div className="grid grid-cols-2 gap-3">
-            <Campo label="Máquina" className="col-span-2"><input value={cfg.maquina} onChange={(e) => set('maquina', e.target.value)} className="inp" /></Campo>
-            <Campo label="Espesor del disco (mm)"><input type="number" step="0.1" min={0} value={cfg.discoMm} onChange={(e) => set('discoMm', num(e.target.value))} className="inp" /></Campo>
-            <Campo label="Niveles de corte (guillotina)"><input type="number" step={1} min={1} max={6} value={cfg.nivelesCorte} onChange={(e) => set('nivelesCorte', Math.round(num(e.target.value)))} className="inp" /></Campo>
-            <Campo label="Refilado por lado (mm)"><input type="number" step="0.5" min={0} value={cfg.refiladoMm} onChange={(e) => set('refiladoMm', num(e.target.value))} className="inp" /></Campo>
-            <Campo label="Refilado máximo (mm)"><input type="number" step="0.5" min={0} value={cfg.refiladoMaxMm} onChange={(e) => set('refiladoMaxMm', num(e.target.value))} className="inp" /></Campo>
+            <Campo label="Máquina" className="col-span-2">
+              <select aria-label="Máquina" value={cfg.maquinaId}
+                onChange={(e) => { if (esMaquinaId(e.target.value)) { const id = e.target.value; setCfg((c) => cambiarMaquina(c, id)); } }}
+                className="inp">
+                {MAQUINA_IDS.map((id) => <option key={id} value={id}>{MAQUINAS[id].nombre}</option>)}
+              </select>
+              <p className="mt-0.5 text-[11px] text-slate-400">{ficha.placa}. Cada máquina guarda sus propios parámetros editables.</p>
+            </Campo>
+            <Campo label="Espesor del disco (mm)">
+              <input type="number" step="0.1" min={0} value={cfg.discoMm} onChange={(e) => set('discoMm', num(e.target.value))} className="inp" />
+              {discoFueraDeRango && <p className="mt-0.5 text-[11px] text-amber-700">Fuera de lo usual para esta sierra ({fmt(ficha.discoRangoMm[0], 1)}–{fmt(ficha.discoRangoMm[1], 1)} mm). Usa el ancho medido con incisor.</p>}
+            </Campo>
+            <Campo label={`Fases de corte (máx. ${ficha.nivelesCorteMax})`}>
+              <select aria-label="Fases de corte" value={cfg.nivelesCorte} onChange={(e) => set('nivelesCorte', Number(e.target.value))} className="inp">
+                {Array.from({ length: Math.max(1, ficha.nivelesCorteMax - 1) }, (_, i) => i + 2).map((n) => (
+                  <option key={n} value={n}>{n === 2 ? '2 fases: tiras y piezas del mismo alto' : n === 3 ? '3 fases: con recorte de piezas' : `${n} fases: con corte de cabeza`}</option>
+                ))}
+              </select>
+              {cfg.nivelesCorte > 3 && <p className="mt-0.5 text-[11px] text-amber-700">El acomodo usa hasta 3 fases; la 4.ª (corte de cabeza) aún no cambia el esquema.</p>}
+            </Campo>
+            <Campo label="Primer corte">
+              <select aria-label="Primer corte" value={cfg.primerCorte ?? 'libre'} onChange={(e) => set('primerCorte', e.target.value as PrimerCorte)} className="inp">
+                {PRIMER_CORTE.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+              </select>
+            </Campo>
             <label className="flex items-center gap-2 text-sm text-slate-700 col-span-2">
-              <input type="checkbox" checked={cfg.giraLamina} onChange={(e) => set('giraLamina', e.target.checked)} /> La lámina gira entre cortes
+              <input type="checkbox" checked={cfg.giraLamina} onChange={(e) => set('giraLamina', e.target.checked)} /> La lámina gira entre cortes (permite girar piezas que la veta deja rotar)
             </label>
+
+            <p className="col-span-2 mt-1 text-xs font-semibold text-slate-700">Refilados de la lámina (1.ª fase)</p>
+            <Campo label="Refilado general por lado (mm)"><input type="number" step="0.5" min={0} max={cfg.refiladoMaxMm} value={cfg.refiladoMm} onChange={(e) => set('refiladoMm', num(e.target.value))} className="inp" /></Campo>
+            <Campo label="Refilado máximo (mm)"><input type="number" step="0.5" min={0} value={cfg.refiladoMaxMm} onChange={(e) => set('refiladoMaxMm', num(e.target.value))} className="inp" /></Campo>
+            {LADOS_REFILADO.map((lado) => (
+              <Campo key={lado} label={`Refilado ${lado} (mm)`}>
+                <input type="number" step="0.5" min={0} max={cfg.refiladoMaxMm} aria-label={`Refilado ${lado}`}
+                  value={cfg.refiladoLados?.[lado] ?? ''} placeholder={`general: ${fmt(cfg.refiladoMm, 1)}`}
+                  onChange={(e) => setLado(lado, e.target.value)} className="inp" />
+              </Campo>
+            ))}
+            <p className="col-span-2 -mt-1 text-[11px] text-slate-400">Vacío = usa el refilado general. Superior e inferior van a lo ancho de la lámina; izquierdo y derecho, a lo largo.</p>
+
+            <p className="col-span-2 mt-1 text-xs font-semibold text-slate-700">Refilados de las fases internas</p>
+            <Campo label="Refilado de tiras, 2.ª fase (mm)">
+              <input type="number" step="0.5" min={0} aria-label="Refilado 2.ª fase" value={cfg.refiladoFase2Mm ?? 0} onChange={(e) => set('refiladoFase2Mm', num(e.target.value))} className="inp" />
+            </Campo>
+            <Campo label="Refilado de columnas, 3.ª fase (mm)">
+              <input type="number" step="0.5" min={0} aria-label="Refilado 3.ª fase" value={cfg.refiladoFase3Mm ?? 0} disabled={cfg.nivelesCorte < 3} onChange={(e) => set('refiladoFase3Mm', num(e.target.value))} className="inp disabled:opacity-50" />
+            </Campo>
+            <p className="col-span-2 -mt-1 text-[11px] text-slate-400">Se recorta al inicio de cada tira (2.ª fase) y de cada columna (3.ª fase) para escuadrar el paquete antes de separar piezas. 0 = sin recorte.</p>
             <label className="flex items-center gap-2 text-sm text-slate-700 col-span-2">
               <input type="checkbox" checked={cfg.refilarSoloZonaUsada} onChange={(e) => set('refilarSoloZonaUsada', e.target.checked)} /> Refilar solo los bordes de la zona usada (la zona libre no se refila)
             </label>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-xs font-semibold text-slate-700">Ficha fija de la {ficha.nombre} <span className="font-normal text-slate-400">(no editable: la usa el optimizador como límite)</span></p>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+              <dt className="text-slate-500">Altura máx. de paquete</dt><dd className="text-slate-800">{fmt(ficha.alturaPaqueteMaxMm)} mm (recomendado {fmt(ficha.alturaPaqueteRecomendadaMm)} mm)</dd>
+              <dt className="text-slate-500">Lámina máx. que se valida</dt><dd className="text-slate-800">{fmt(ficha.largoCorteMaxMm)} × {fmt(ficha.anchoCorteMaxMm)} mm{ficha.anchoCorteMaxMm == null ? ' (ancho sin publicar: no se valida)' : ''}</dd>
+              <dt className="text-slate-500">Niveles de corte máx.</dt><dd className="text-slate-800">{ficha.nivelesCorteMax}</dd>
+              {ficha.ficha.map((d) => (
+                <Fragment key={d.etiqueta}><dt className="text-slate-500">{d.etiqueta}</dt><dd className="text-slate-800">{d.valor}</dd></Fragment>
+              ))}
+            </dl>
+            {ficha.porVerificar.length > 0 && (
+              <p className="mt-2 text-[11px] text-amber-800">Por verificar en planta: {ficha.porVerificar.join(' · ')}.</p>
+            )}
           </div>
         </Seccion>
 
@@ -694,18 +759,36 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
         </Seccion>
 
         {/* ---------------- 4. Pila por espesor ---------------- */}
-        <Seccion titulo="Láminas por pila según espesor" nota="Cuántas láminas corta la seccionadora a la vez."
+        <Seccion titulo="Láminas por pila según espesor"
+          nota={`Cuántas láminas corta la ${ficha.nombre} a la vez. La pila no puede pasar de ${fmt(ficha.alturaPaqueteMaxMm)} mm (salida de sierra); para buen canto, hasta ${fmt(ficha.alturaPaqueteRecomendadaMm)} mm.`}
           accion={<button type="button" onClick={() => set('pilas', [...cfg.pilas, { espesorMm: 0, laminas: 1 }])} className="rounded-lg border border-slate-300 px-2 py-1 text-xs">+ Agregar</button>}>
           <table className="w-full border-collapse">
-            <thead><tr><th className={th}>Espesor (mm)</th><th className={th}>Láminas por pila</th><th className={th}></th></tr></thead>
+            <thead><tr><th className={th}>Espesor (mm)</th><th className={th}>Láminas por pila</th><th className={th}>Límite de la máquina</th><th className={th}></th></tr></thead>
             <tbody>
-              {cfg.pilas.map((p, i) => (
-                <tr key={i}>
-                  <td className={td}><input type="number" step="0.5" min={0} value={p.espesorMm} onChange={(e) => set('pilas', cfg.pilas.map((x, j) => j === i ? { ...x, espesorMm: num(e.target.value) } : x))} className="inp inp-sm" /></td>
-                  <td className={td}><input type="number" step={1} min={1} value={p.laminas} onChange={(e) => set('pilas', cfg.pilas.map((x, j) => j === i ? { ...x, laminas: Math.round(num(e.target.value)) } : x))} className="inp inp-sm" /></td>
-                  <td className={`${td} text-right`}><button type="button" onClick={() => set('pilas', cfg.pilas.filter((_, j) => j !== i))} className="text-xs text-red-600">Quitar</button></td>
-                </tr>
-              ))}
+              {cfg.pilas.map((p, i) => {
+                const max = laminasMaxPorPila(ficha, p.espesorMm);
+                const rec = laminasRecomendadasPorPila(ficha, p.espesorMm);
+                const altura = p.espesorMm * p.laminas;
+                return (
+                  <tr key={i}>
+                    <td className={td}><input type="number" step="0.5" min={0} value={p.espesorMm} onChange={(e) => set('pilas', cfg.pilas.map((x, j) => j === i ? { ...x, espesorMm: num(e.target.value) } : x))} className="inp inp-sm" /></td>
+                    <td className={td}><input type="number" step={1} min={1} max={p.espesorMm > 0 ? max : undefined} value={p.laminas} onChange={(e) => set('pilas', cfg.pilas.map((x, j) => j === i ? { ...x, laminas: Math.round(num(e.target.value)) } : x))} className="inp inp-sm" /></td>
+                    <td className={`${td} text-xs`}>
+                      {p.espesorMm > 0 ? (
+                        <>
+                          <span className="text-slate-500">máx. {max} · recomendado {rec}</span>
+                          {p.laminas > max
+                            ? <div className="text-red-700">{fmt(altura, 1)} mm supera la salida de sierra: se usarán {max}.</div>
+                            : p.laminas > rec
+                              ? <div className="text-amber-700">{fmt(altura, 1)} mm: sobre lo recomendado.</div>
+                              : null}
+                        </>
+                      ) : '—'}
+                    </td>
+                    <td className={`${td} text-right`}><button type="button" onClick={() => set('pilas', cfg.pilas.filter((_, j) => j !== i))} className="text-xs text-red-600">Quitar</button></td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </Seccion>
