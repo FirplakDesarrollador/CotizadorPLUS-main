@@ -1,4 +1,5 @@
-import { normalizarConfig, type ConfigOptimizador } from '@/lib/corte/config';
+import { normalizarConfig, refilosLamina, type ConfigOptimizador } from '@/lib/corte/config';
+import { MAQUINAS } from '@/lib/corte/maquinas';
 import type { ListaCorte, TableroInfo } from '@/lib/corte/lista';
 import { medidaParaCorte } from '@/lib/corte/medida-corte';
 import type { PlanDiario } from '@/lib/corte/plan-diario';
@@ -74,7 +75,12 @@ export function normalizarSnapshot(raw:unknown):SnapshotOptimizador {
   return s;
 }
 export function compararParametros(guardados:unknown,actuales:unknown){
-  const a=normalizarConfig(guardados),b=normalizarConfig(actuales);const cambios:Array<{campo:string;antes:unknown;ahora:unknown}>=[];
+  // El perfil de la máquina activa es espejo de los campos sueltos: se omite para no
+  // reportar el mismo cambio dos veces (discoMm y perfiles.<máquina>.discoMm).
+  // Se quitan los perfiles de las dos máquinas activas: sus valores ya están en los campos sueltos.
+  const na=normalizarConfig(guardados),nb=normalizarConfig(actuales),activas=new Set<string>([na.maquinaId,nb.maquinaId]);
+  const sinEspejo=(c:ConfigOptimizador)=>({...c,perfiles:Object.fromEntries(Object.entries(c.perfiles).filter(([id])=>!activas.has(id)))});
+  const a=sinEspejo(na),b=sinEspejo(nb);const cambios:Array<{campo:string;antes:unknown;ahora:unknown}>=[];
   function visitar(x:unknown,y:unknown,campo:string){if(JSON.stringify(x)===JSON.stringify(y))return;if((objeto(x)&&objeto(y))||(Array.isArray(x)&&Array.isArray(y))){const xx=x as Record<string,unknown>,yy=y as Record<string,unknown>;for(const k of new Set([...Object.keys(xx),...Object.keys(yy)]))visitar(xx[k],yy[k],campo?`${campo}.${k}`:k);}else cambios.push({campo,antes:x??null,ahora:y??null});}
   visitar(a,b,'');return cambios;
 }
@@ -105,10 +111,12 @@ export async function crearWorkbook(g:GuardadoOptimizador,rawImagenes:unknown){
   const general=hoja('Resumen general');titulo(general,'OPTIMIZACIÓN — Cotizador PLUS');
   filas(general,[['Proyecto',g.proyecto_nombre],['Código de cotización',s.cotizacionCodigo||''],['Nombre del guardado',g.nombre],['Autor',g.autor_email],['Fecha/hora (America/Bogota)',fechaExacta(g.created_at)],['Fecha exacta original (UTC)',g.created_at],['ID del guardado',g.id]]);encabezado(general,['Parámetro','Valor']);
   for(const [k,v]of Object.entries(s.cfg)){
-    if(k==='formatos'||k==='texturas'||k==='pilas'||k==='criterio')continue;
+    if(k==='formatos'||k==='texturas'||k==='pilas'||k==='criterio'||k==='perfiles'||k==='refiladoLados')continue;
     const r=general.addRow([k,typeof v==='boolean'?(v?'Sí':'No'):v]);if(typeof v==='number')r.getCell(2).numFmt=k.includes('Pct')?pct:k.includes('Mm')?mm:'0';
   }
+  {const r=refilosLamina(s.cfg);encabezado(general,['Refilado por lado (efectivo)','mm']);filas(general,[['Superior',r.superior],['Inferior',r.inferior],['Izquierdo',r.izquierdo],['Derecho',r.derecho]],{2:mm});}
   encabezado(general,['Criterio de optimización','Orden']);s.cfg.criterio.forEach((c,i)=>general.addRow([c,i+1]));
+  const ficha=MAQUINAS[s.cfg.maquinaId];encabezado(general,['Seccionadora (ficha fija)','Valor']);filas(general,[['Máquina',ficha.nombre],['Placa',ficha.placa],...ficha.ficha.map(f=>[f.etiqueta,f.valor])]);
   encabezado(general,['Pilas por espesor','Láminas por pila']);filas(general,s.cfg.pilas.map(p=>[p.espesorMm,p.laminas]),{1:mm});
   encabezado(general,['Formato','Largo (mm)','Ancho (mm)','Activo']);filas(general,s.cfg.formatos.map(f=>[f.codigo,f.largoMm,f.anchoMm,f.activo?'Sí':'No']),{2:mm,3:mm});
   encabezado(general,['Textura','Rota veta']);filas(general,s.cfg.texturas.map(t=>[t.nombre,t.rotaVeta?'Sí':'No']));
@@ -122,7 +130,7 @@ export async function crearWorkbook(g:GuardadoOptimizador,rawImagenes:unknown){
   filas(lista,s.lista.filas.map(f=>{
     const esquema = esquemas.get(f.material);
     const incluyeRefilado = esquema?.plan.grupos.some(g => g.medidaConRefilado?.largoMm === f.largoMm && g.medidaConRefilado.anchoMm === f.anchoMm);
-    const medida = incluyeRefilado && esquema ? medidaParaCorte(f, esquema.plan.formato, s.cfg.refiladoMm, esquema.girable) : null;
+    const medida = incluyeRefilado && esquema ? medidaParaCorte(f, esquema.plan.formato, refilosLamina(s.cfg), esquema.girable) : null;
     const nominal = medida?.medidaConRefilado;
     return [f.material,f.pieza,medida?.largoMm ?? f.largoMm,medida?.anchoMm ?? f.anchoMm,f.cantidad,f.cantoLargos,f.cantoAnchos,f.calibre,f.modulos.join(', '),nominal ? `${nominal.largoMm} × ${nominal.anchoMm} mm` : ''];
   }),{3:mm,4:mm});

@@ -13,7 +13,7 @@
 // **Es un modelo, no una medición.** Los niveles de la Holz-Her siguen pendientes
 // de confirmar con planta (plan, §4.1), así que este número sirve para comparar
 // acomodos entre sí, no para prometerle un tiempo de máquina a producción.
-import type { ConfigOptimizador, FormatoLamina } from './config';
+import { refilosFases, refilosLamina, type ConfigOptimizador, type FormatoLamina } from './config';
 import type { Patron } from './guillotina';
 
 export type Cortes = {
@@ -37,7 +37,9 @@ export function cortesDeLamina(patron: Patron, formato: FormatoLamina, cfg: Conf
   // Con el primer corte a lo ancho (`transpuesta`) las franjas corren sobre el eje y:
   // se leen las coordenadas en el sistema de la franja para contar igual en los dos casos.
   const t = patron.transpuesta === true;
-  const X1 = (t ? formato.anchoMm : formato.largoMm) - cfg.refiladoMm;
+  const R = refilosLamina(cfg);
+  const X1 = t ? formato.anchoMm - R.inferior : formato.largoMm - R.derecho;
+  const { fase2, fase3 } = refilosFases(cfg);
   const pos = (c: Patron['colocaciones'][number]) => (t
     ? { a: c.y, b: c.x, largo: c.anchoMm, alto: c.largoMm }
     : { a: c.x, b: c.y, largo: c.largoMm, alto: c.anchoMm });
@@ -62,18 +64,23 @@ export function cortesDeLamina(patron: Patron, formato: FormatoLamina, cfg: Conf
     const alto = Math.max(...piezas.map((p) => p.b + p.alto)) - inicio;
     const derecha = Math.max(...piezas.map((p) => p.a + p.largo));
     // n columnas en fila: n-1 cortes entre ellas, y uno más si queda sobrante al borde.
-    nivel2 += cols.size - 1 + (X1 - derecha > TOL ? 1 : 0);
+    // El refilado de 2.ª fase escuadra el inicio de la tira: un corte más.
+    nivel2 += cols.size - 1 + (X1 - derecha > TOL ? 1 : 0) + (fase2 > 0 ? 1 : 0);
     for (const col of cols.values()) {
       const ancho = Math.max(...col.map((p) => p.largo));
       const ocupado = Math.max(...col.map((p) => p.b + p.alto)) - inicio;
       // Piezas apiladas: un corte entre cada dos, uno si sobra alto encima de la
       // última y un recorte por pieza más angosta que su columna (solo con 4 niveles).
+      // Y el de 3.ª fase escuadra el borde de cada columna antes de recortar sus piezas.
       nivel3 += col.length - 1 + (alto - ocupado > TOL ? 1 : 0)
-        + col.filter((p) => ancho - p.largo > TOL).length;
+        + col.filter((p) => ancho - p.largo > TOL).length + (fase3 > 0 ? 1 : 0);
     }
   }
 
-  const refilado = cfg.refiladoMm > 0 ? 2 : 0;
+  // Refilar solo la zona usada escuadra dos cantos (los que tocan las piezas); si no,
+  // se refila cada lado que tenga refilado.
+  const lados = [R.superior, R.inferior, R.izquierdo, R.derecho].filter((r) => r > 0).length;
+  const refilado = cfg.refilarSoloZonaUsada === false ? lados : Math.min(2, lados);
   const nivel1 = franjas.size;
   return { refilado, nivel1, nivel2, nivel3, total: refilado + nivel1 + nivel2 + nivel3 };
 }

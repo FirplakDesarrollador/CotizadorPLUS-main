@@ -3457,6 +3457,7 @@ Se actualizó y verificó en Supabase el nombre público de BFD como Mbl Inf pue
 
 Se actualizó y verificó en Supabase el nombre público Mbl Inf para microondas con 1 gaveta Riel FE (sin fondo).
 
+
 ## [2026-12-11] update | Alto MW en BMW-1/BOMH-1 y botón Listado en cotizaciones
 
 - **BMW-1 y BOMH-1 (`Alto MW`, entrepaño fijo adelante, fondo inferior):** Todas las variantes de `BMW-1` y `BOMH-1` (`base`, `-FE`, `-SM`, `-SMG`, `-SF`, `-FE-SM`, `-FE-SMG`, `-FE-SF`, `-FE-SM-SF`) solicitan `Alto MW` en la unidad elegida para el mueble tanto en `AddLineForm.tsx` como en el Simulador (`CotizadorForm.tsx` / `simuladorStore.ts`), guardado en pulgadas exactas en `overrides.MW`. El `entrepano_fijo` toma las medidas exactas de la `base` (`ajustarEntrepanos`) y queda al frente detrás de los frentes (`y = 0`), a una distancia libre exacta `Alto MW` por debajo del `refuerzo_delantero` (`TR` en `BMW-1*` horizontal XY; `80 mm` en `BOMH-1*` vertical XZ). Cuando `MW > 0`, el `fondo` va desde la cara inferior de la base (`z = 0`) hasta la cara superior del `entrepano_fijo` y se visualiza atrás (`y = baseDepth ?? P - d`). Se aseguró `MW = 0` por defecto en `engine.ts` y `group-engine.ts` para conservar cotizaciones históricas y evitar `ReferenceError`.
@@ -3508,3 +3509,11 @@ Los frentes FE-SM se calculan desde la base y las cotas del fijo: el frente infe
 ## [2026-12-14] update | BMW-1: ancho L-3,2 mm y 30 mm reales entre frentes
 
 Los frentes de BMW-1, BMW-1-SMG y sus variantes FE/SM/SF usan `formula_largo = L-RV` (L-3,2 mm), se centran con 1,6 mm por lado y se montan en `y = -EP` sin intercambiar ejes. `frente_gaveta` va de 3,2 mm sobre la base a 30 mm bajo la cara inferior del fijo; el frente superior arranca en esa cara inferior y termina 3,2 mm bajo el borde superior. `entrepano_fijo` se visualiza en `z = FI`. El mecanizado SMG 27x73 mm y el par refuerzo/gola SM quedan siempre bajo el fijo real. `normalizarReglasFabricacion` normaliza las reglas en runtime y la migracion 0285 persiste formulas y orientacion.
+
+## [2026-12-01] update | Selector de seccionadora en el optimizador
+
+El campo Máquina pasa a ser un selector de Huahua HP280, Holz-Her TECTRA 6120P y SCM Sigma Prima 67P. Cada máquina tiene ficha fija (altura de paquete, niveles, lámina máxima) y perfil editable propio; la pila y los niveles se limitan a la ficha. Ver [seccionadoras.md](wiki/seccionadoras.md).
+
+## [2026-12-01] update | Fases y refilados editables por seccionadora
+
+Cada máquina guarda fases de corte (2 a su máximo), dirección del primer corte, refilado por lado y refilados de 2.ª y 3.ª fase. El motor, la secuencia de cortes, la lista y el Excel los usan. Ver [seccionadoras.md](wiki/seccionadoras.md).

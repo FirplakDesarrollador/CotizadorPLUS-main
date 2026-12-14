@@ -4,10 +4,11 @@
 // y el reparto por módulo los calcula `plan-diario.ts`.
 // Módulo puro: recibe datos ya calculados por el motor.
 import {
-  formatoConfigurado, laminasPorPila,
+  formatoConfigurado, laminasPorPila, refilosLamina,
   type ConfigOptimizador, type FormatoLamina,
 } from './config';
 import { areaConSierra, medidaParaCorte } from './medida-corte';
+import { MAQUINAS, alertasMaquina } from './maquinas';
 
 const MM_POR_IN = 25.4;
 
@@ -114,12 +115,13 @@ export function construirListaCorte(modulos: ModuloEntrada[], tableros: TableroI
     .filter((f) => f.cantidad > 0)
     .sort((a, b) => a.material.localeCompare(b.material) || b.largoMm - a.largoMm || b.anchoMm - a.anchoMm);
 
+  const refilos = refilosLamina(cfg);
   const materiales: ResumenMaterial[] = [...rolesPorMaterial.keys()].sort().map((material) => {
     const filasMat = lista.filter((f) => f.material === material);
     const tab = tabPorCodigo.get(material);
     const formato = formatoConfigurado(cfg, tab?.formato);
     const piezas = filasMat.reduce((s, f) => s + f.cantidad, 0);
-    const medidas = filasMat.map(f => ({ f, medida: formato ? medidaParaCorte(f, formato, cfg.refiladoMm, cfg.giraLamina) : null }));
+    const medidas = filasMat.map(f => ({ f, medida: formato ? medidaParaCorte(f, formato, refilos, cfg.giraLamina) : null }));
     const areaNetaMm2 = medidas.reduce((s, { f, medida }) => {
       const dimensiones = medida ?? f;
       return s + f.cantidad * dimensiones.largoMm * dimensiones.anchoMm;
@@ -136,11 +138,11 @@ export function construirListaCorte(modulos: ModuloEntrada[], tableros: TableroI
 
     if (formato) {
       const areaLamina = formato.largoMm * formato.anchoMm;
-      const areaUtil = (formato.largoMm - 2 * cfg.refiladoMm) * (formato.anchoMm - 2 * cfg.refiladoMm);
+      const areaUtil = (formato.largoMm - refilos.izquierdo - refilos.derecho) * (formato.anchoMm - refilos.superior - refilos.inferior);
       const enLamina = medidas.every(({ medida }) => medida !== null);
       if (!enLamina) alertas.push('Hay piezas más grandes que la lámina útil');
       if (medidas.some(({ medida }) => medida?.medidaConRefilado)) alertas.push('Hay medidas nominales que incluyen refilado');
-      const areaConSierraMm2 = medidas.reduce((s, { f, medida }) => s + f.cantidad * areaConSierra(medida ?? f, formato, cfg.refiladoMm, cfg.discoMm), 0);
+      const areaConSierraMm2 = medidas.reduce((s, { f, medida }) => s + f.cantidad * areaConSierra(medida ?? f, formato, refilos, cfg.discoMm), 0);
       if (areaUtil > 0 && areaNetaMm2 > 0) {
         laminasMinimas = Math.ceil(areaConSierraMm2 / areaUtil);
         laminasMaxDesperdicio = Math.floor(areaNetaMm2 / (areaLamina * (1 - cfg.desperdicioMaxPct / 100)));
@@ -154,6 +156,8 @@ export function construirListaCorte(modulos: ModuloEntrada[], tableros: TableroI
     const espesorMm = tab?.espesor_mm != null ? Number(tab.espesor_mm) : null;
     const pila = laminasPorPila(cfg, espesorMm);
     if (espesorMm != null && pila == null) alertas.push(`Sin altura de pila para ${espesorMm} mm`);
+    // Límites físicos de la seccionadora elegida: lámina que no entra y pila alta.
+    alertas.push(...alertasMaquina(MAQUINAS[cfg.maquinaId], formato, espesorMm, pila));
 
     return {
       material,
