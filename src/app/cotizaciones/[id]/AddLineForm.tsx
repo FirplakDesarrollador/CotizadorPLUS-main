@@ -1,7 +1,7 @@
 'use client';
 import { puertasSegunReglas, requiereManoPuerta, type ManoPuerta } from '@/lib/mano-puerta';
 import type { Regla } from '@/lib/engine';
-import { usaTableroGaveta, tableroGaveta15, herrajesFijosDbFe } from '@/lib/gavetas';
+import { usaTableroGaveta, tableroGaveta15, herrajesFijosDbFe, esVarianteBmw1 } from '@/lib/gavetas';
 import HerrajesGaveta from '@/components/HerrajesGaveta';
 import { usaHoodSm, validarHoodSm } from '@/lib/hood-sm';
 import { convertirExacto } from '@/lib/module-groups';
@@ -13,7 +13,7 @@ import Campo from '@/components/Campo';
 import { etiquetaTipoModulo } from '@/lib/nombres-modulos';
 import { familiaMaterialDelArea, presetMaterialesTipologia, usaCajaMaterialFrente, usaFondoMaterialFrente } from '@/lib/materiales-proyecto';
 import { TIPS_COTIZADOR } from '@/lib/tooltips';
-import { altoPorDefectoIn, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esElementoPlano, esIndependienteDeFondo, esMuebleSuperior, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, CLAVE_CONFIG_FAMILIA, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaMedidasMoHood, esTwMo, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, type FamiliaMaterial, type SistemaFrente } from '@/lib/muebles';
+import { altoPorDefectoIn, altoRefuerzoSuperiorMwMm, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esElementoPlano, esIndependienteDeFondo, esMuebleSuperior, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, CLAVE_CONFIG_FAMILIA, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaAltoMicroondas, usaMedidasMoHood, esTwMo, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, type FamiliaMaterial, type SistemaFrente } from '@/lib/muebles';
 import { parseMedida, codigoComercial } from '@/lib/module-groups';
 import type { HerrajesProyecto } from '@/lib/herrajes-proyecto';
 
@@ -240,6 +240,7 @@ export default function AddLineForm({
       ? String(convertir(ov.horno_alto, 'in', unidad))
       : usaHuecoHornoParametrico(tipoInicialPref) ? String(convertir(153.2, 'mm', unidad)) : '',
   );
+  const [altoMw, setAltoMw] = useState(ov?.MW != null ? String(convertir(ov.MW, 'in', unidad)) : '');
   const [mo, setMo] = useState(
     ov?.MO != null ? String(convertir(ov.MO, 'in', unidad))
       : usaMedidasMoHood(tipoInicialPref) ? String(convertir(200, 'mm', unidad))
@@ -278,13 +279,14 @@ export default function AddLineForm({
   const puertasActuales = puertasSegunReglas(tipo?.reglasPuertas, { largo: parseMedida(largo), alto: parseMedida(alto), prof: parseMedida(prof), unidad }, npuertas === '' ? undefined : Number(npuertas));
   const pideMano = requiereManoPuerta(prefTipo, puertasActuales);
   const usaHuecoHorno = usaHuecoHornoParametrico(prefTipo);
+  const usaMw = usaAltoMicroondas(prefTipo);
   const usaMoHood = [tipo?.pref, tipo?.pref_imperial, tipo?.pref_metrico].some(usaMedidasMoHood);
   const usaHood = usaHoodSm(tipo?.pref);
   const usaTk = usaTkTorre(prefTipo);
   const usaPuertaSup = usaPuertaSupTorre(prefTipo);
   const usaTwMo = esTwMo(prefTipo);
   const usaMoPcfd = usaMoTorre(prefTipo);
-  const usaRiel = usaTableroGaveta(prefTipo) || esDB || usaTipologiaDbSmFeSf || usaTipologiaDbSmg || usaTipologiaDbSmgFe || usaTipologiaDbSmgSf || esPCFD;
+  const usaRiel = usaTableroGaveta(prefTipo) || esVarianteBmw1(prefTipo) || esDB || usaTipologiaDbSmFeSf || usaTipologiaDbSmg || usaTipologiaDbSmgFe || usaTipologiaDbSmgSf || esPCFD;
   const herrajesTipo = herrajesByTipo[tipoId] ?? [];
   const familiaHerrajes = familiaMaterialDelArea(prefTipo, nombreArea);
   const herrajesProyecto = familiaHerrajes === 'closet' ? undefined : projectDefaults?.herrajesProyecto?.[familiaHerrajes];
@@ -409,6 +411,7 @@ export default function AddLineForm({
     setBarraCodigo('');
     setPcfdConfig('');
     setDoor('');
+    setAltoMw('');
     setFree('');
     setDoorHand('R');
     const nuevoTipo = tipos.find((t) => t.id === resolvedId);
@@ -501,6 +504,7 @@ export default function AddLineForm({
       ['Largo', largo], ['Alto', alto], ['Prof', prof],
       ...(usaDoor ? [['Puerta', door]] : []),
       ...(usaHuecoHorno ? [['Largo libre del horno', hornoLargo], ['Alto libre del horno', hornoAlto]] : []),
+      ...(usaMw ? [['Alto MW', altoMw]] : []),
       ...(usaMoHood ? [['MO', mo], ['HOOD', hood]] : []),
       ...(usaTk ? [['TK', zocalo]] : []),
       ...(usaPuertaSup ? [['PUERTA SUP', puertaSup]] : []),
@@ -548,6 +552,17 @@ export default function AddLineForm({
     if (usaHuecoHorno) {
       overrides.horno_largo = convertir(parseMedida(hornoLargo), unidad, 'in');
       overrides.horno_alto = convertir(parseMedida(hornoAlto), unidad, 'in');
+    }
+    if (usaMw) {
+      const valor = parseMedida(altoMw);
+      const tcMm = Number(tableros.find(t => t.codigo === preset.caja)?.espesor_mm ?? 15);
+      const trMm = Number(tableros.find(t => t.codigo === (preset.refuerzo || preset.caja))?.espesor_mm ?? 15);
+      const topRefMm = altoRefuerzoSuperiorMwMm(prefTipo, trMm);
+      const altoLibreInferior = parseMedida(alto) - convertirExacto(topRefMm + trMm + tcMm, 'mm', unidad) - valor;
+      if (!(valor > 0) || !(altoLibreInferior > convertirExacto(10, 'mm', unidad))) {
+        setError('Alto MW debe ser mayor que cero y dejar espacio suficiente para la gaveta y la base.'); setLoading(false); return;
+      }
+      overrides.MW = convertirExacto(valor, unidad, 'in');
     }
     if (usaMoHood) {
       overrides.MO = convertir(parseMedida(mo), unidad, 'in');
@@ -609,7 +624,7 @@ export default function AddLineForm({
       margenOverride: margenInput !== '' ? Number(margenInput) / 100 : undefined,
       cantoFrentes: cantoFrentesSel !== '' ? cantoFrentesSel : undefined,
       cantoCaja: cantoCajaSel !== '' ? cantoCajaSel : undefined,
-      barraCodigo: usaTableroGaveta(prefTipo) && !herrajesFijosDbFe(prefTipo) ? barraCodigo : undefined,
+      barraCodigo: (usaTableroGaveta(prefTipo) || esVarianteBmw1(prefTipo)) && !herrajesFijosDbFe(prefTipo) ? barraCodigo : undefined,
       rielCodigo: usaRiel && rielCodigo ? rielCodigo : undefined,
       dbTipo: esDB && dbTipo ? dbTipo : undefined,
       door: usaDoor ? parseMedida(door) : undefined,
@@ -699,6 +714,10 @@ export default function AddLineForm({
             <input type="text" required value={mo} onChange={(e) => setMo(e.target.value)} className="inp" />
           </L>
         )}
+        {usaMw && <L label={`Alto MW (${unidad})`}>
+          <input type="text" required value={altoMw} onChange={(e) => setAltoMw(e.target.value)} className="inp" />
+          <p className="mt-1 text-xs text-slate-500">Claro libre desde debajo del refuerzo delantero hasta encima del entrepaño fijo.</p>
+        </L>}
         {usaMoHood && (
           <div className="grid grid-cols-2 gap-1">
             <L label="MO">

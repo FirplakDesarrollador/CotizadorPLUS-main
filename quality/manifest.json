@@ -475,6 +475,7 @@
         "tests/admin-edicion-inline.test.ts",
         "tests/combobox-filtro.test.ts",
         "tests/contenedores.test.ts",
+        "tests/listado-cotizacion.test.ts",
         "tests/simuladorStore.test.ts",
         "tests/tooltips.test.ts"
       ],
@@ -482,6 +483,7 @@
         "tests/admin-edicion-inline.test.ts",
         "tests/combobox-filtro.test.ts",
         "tests/contenedores.test.ts",
+        "tests/listado-cotizacion.test.ts",
         "tests/simuladorStore.test.ts",
         "tests/tooltips.test.ts",
         "tests/margen-global.test.ts",

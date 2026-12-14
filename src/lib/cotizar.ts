@@ -13,11 +13,11 @@ import { calcularGrupoFisico, type GroupCalculation, type PreparedGroupMember } 
 import { consolidarGrupo, type CotizarGrupoResult } from '@/lib/group-result';
 import { construirVisualizacion } from './visualizacion';
 import { codigoComercial } from './module-groups';
-import { ajustarPiezasSinFondo, usaHuecoHornoParametrico, usaPuertaParametrica, esTipologiaDbFe, esTwMo, aplicarConfiguracionDbFe } from './muebles';
+import { ajustarPiezasSinFondo, altoRefuerzoSuperiorMwMm, usaHuecoHornoParametrico, usaAltoMicroondas, usaPuertaParametrica, esTipologiaDbFe, esTwMo, aplicarConfiguracionDbFe } from './muebles';
 import { aplicarPreciosTableros, type PreciosTablerosCotizacion } from './precios-tableros';
 import { presetMaterialesTipologia, usaFondoMaterialFrente, resolverCodigoTablero } from './materiales-proyecto';
 import { ajustarGavetasFe, piezasConTableroGaveta, usaTableroGaveta, tableroGaveta15, herrajesFijosDbFe } from './gavetas';
-import { ajustarEntrepanos, ajustarGeometriaBov, normalizarPlantillasFabricacion, normalizarReglasPuertas } from './reglas-fabricacion';
+import { ajustarEntrepanos, ajustarGeometriaBov, normalizarPlantillasFabricacion, normalizarReglasFabricacion } from './reglas-fabricacion';
 import { ajustarFrentesDosPequenosGola } from './frentes-gaveta';
 
 export type CotizarInput = {
@@ -297,6 +297,19 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
     }
   }
 
+  if (usaAltoMicroondas(tipo.pref)) {
+    const altoMw = Number(inp.overrides?.MW);
+    if (!(Number.isFinite(altoMw) && altoMw > 0)) {
+      throw new Error('Alto MW es obligatorio y debe ser mayor que cero.');
+    }
+    const tcMm = Number(tablerosByCode[preset.caja]?.espesor_mm ?? 15);
+    const trMm = Number(tablerosByCode[preset.refuerzo || preset.caja]?.espesor_mm ?? 15);
+    const topRefIn = altoRefuerzoSuperiorMwMm(tipo.pref, trMm) / 25.4;
+    if (dims.A - topRefIn - trMm / 25.4 - tcMm / 25.4 - altoMw <= 0) {
+      throw new Error('Alto MW debe dejar espacio para el entrepaño fijo, la gaveta y la base.');
+    }
+  }
+
   for (const key of ['n_puertas', 'n_cajones', 'n_entrepanos', 'n_barras'] as const) {
     const value = inp.overrides?.[key];
     if (value == null) continue;
@@ -313,7 +326,7 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
   // se puede ejercer desde una prueba. Allí se documenta por qué los muebles
   // superiores quedan fuera.
   const piezasAjustadas = ajustarGeometriaBov(piezasConTableroGaveta(ajustarEntrepanos(ajustarPiezasSinFondo(normalizarPlantillasFabricacion((piezas ?? []) as Pieza[], tipo.pref), tipo.pref, inp.conFondo), tipo.pref), tipo.pref), tipo.pref);
-  const frentesAjustados = ajustarFrentesDosPequenosGola(ajustarGavetasFe(piezasAjustadas, tipo.pref, preset, inp.cantoCaja), normalizarReglasPuertas((reglas ?? []) as Regla[]), tipo.pref);
+  const frentesAjustados = ajustarFrentesDosPequenosGola(ajustarGavetasFe(piezasAjustadas, tipo.pref, preset, inp.cantoCaja), normalizarReglasFabricacion((reglas ?? []) as Regla[], tipo.pref), tipo.pref);
 
   const calc: CalcInput = {
     dims,

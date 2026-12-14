@@ -46,7 +46,8 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
     const prefBase = pref.replace(/-SF$/, '');
     const esPcGola = /^PC(?:-MO)?-SMG?$/.test(prefBase);
     const esPcSinMo = prefBase === 'PC' || /^PC-SMG?$/.test(prefBase);
-    const esBmw1 = /^(BMW|BOMH)-1(?:-FE)?(?:-SMG?)?$/.test(prefBase);
+    const esBmw1 = /^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/.test(prefBase);
+    const esBomh1 = /^BOMH-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/.test(prefBase);
     const esBBLFDSm = prefBase === 'BBLFD-D-L/R-SM';
     const esBBLFD = prefBase === 'BBLFD' || esBBLFDSm;
     const esBlindDoorParametrico = esBBLFD || prefBase === 'WBL-D-L/R-SM';
@@ -63,11 +64,17 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
     const vars=result.vars;
     const L=mm(calc.dims.L), A=mm(calc.dims.A), P=mm(calc.dims.P);
     const MO=mm(Number(vars.MO ?? 0)), HOOD=mm(Number(vars.HOOD ?? 0));
+    const MW=mm(Number(vars.MW ?? 0));
     const PUERTA_SUP=mm(Number(vars.PUERTA_SUP ?? 0));
-    const FS=mm(Number(vars.fijo_superior_z ?? 0)), FI=mm(Number(vars.fijo_inferior_z ?? 0));
+    const FS=mm(Number(vars.fijo_superior_z ?? 0)), FI_DB=mm(Number(vars.fijo_inferior_z ?? 0));
     const verticalOffset=upperGroup?groupTop-A:0;
     const thickness=(rol: string) => Number(calc.tablerosByCode[calc.preset[rol]]?.espesor_mm ?? 0);
     const TC=thickness('caja') || 15, TR=thickness('refuerzo') || TC, TF=thickness('frente') || 18, TB=thickness('fondo') || 6;
+    // En BMW-1 el fijo se desplaza con Alto MW. La regla normalizada ya lo
+    // resuelve, pero el visor no debe depender de que el llamador la haya
+    // normalizado: el mecanizado SMG y el par gola/refuerzo siempre quedan
+    // referidos a la cara inferior real del entrepaño.
+    const FI=esBmw1 ? (MW > 0 ? A-1.5*TR-MW-TR/2 : 224.93-TR/2) : FI_DB;
     // Incluye el tramo FREE sin tablero en la envolvente nominal del extractor.
     const hoodEnvelope=usaHoodSm(pref)?HOOD:0;
     scene.modulos.push({pref,x:offset,z:verticalOffset-hoodEnvelope,largo:L,alto:A+hoodEnvelope,profundo:P});
@@ -198,9 +205,9 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
     // BMW-1, BMW-1-FE y BOMH-1 ubican su unica gaveta debajo del entrepano fijo. La plantilla
     // general asume gavetas sobre puertas/frentes y por eso necesita esta
     // excepcion confirmada por la hoja BMW36-1.
-    if(esBmw1 && drawerSlots[0]) {
+    if((esBmw1 || esBomh1) && drawerSlots[0]) {
       drawerSlots[0].z=3.2;
-      drawerSlots[0].h=fronts[0]?.item.h ?? (prefBase.startsWith('BOMH-') ? 332.8 : 220.13);
+      drawerSlots[0].h=fronts[0]?.item.h ?? (esBomh1 ? 332.8 : 220.13);
     }
     const sequence=new Map<string,number>();
     const totals=new Map<string,number>();
@@ -311,6 +318,7 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
       ? baseGavetaSobreJuntaZ
       : (drawerSlots[indiceBaseSuperiorSmg]?.z ?? foot)
         + 30 + (tieneLateralEnNivelSmg ? 13 : 0) + desplazamientoNivelSmg;
+    const esBmw1Smg = /^BMW-1(?:-FE)?-SMG(?:-SF)?$/.test(prefBase);
     for(const item of items) {
       const {p,config,w,d,h,count,funcion}=item;
       for(let k=0;k<count;k++) {
@@ -357,7 +365,7 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
             x=k===0?0:L-w;
             if (config.x) {
               const explicitX = Number(evalExpr(config.x, {
-                L, A, P, TC, TR, TF, TB, MO, HOOD, FS, FI, LP: w, AP: h, EP: d,
+                L, A, P, TC, TR, TF, TB, MO, MW, HOOD, FS, FI, LP: w, AP: h, EP: d,
                 I: i, N: n, W: w, D: d, H: h, X: x, Y: y, Z: z,
               }));
               if (Number.isFinite(explicitX)) x=explicitX;
@@ -374,7 +382,12 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
             }
             break;
           case 'estante':
-            if (esPcfdMo && p.nombre === 'entrepano_fijo') {
+            if (esBmw1 && p.nombre === 'entrepano_fijo') {
+              // El fijo se desplaza con Alto MW; `FI` ya resuelve su cara
+              // inferior tanto si llega normalizada como si no.
+              z = FI;
+              y = 0;
+            } else if (esPcfdMo && p.nombre === 'entrepano_fijo') {
               // MO es la luz libre entre las caras internas de ambos fijos.
               // El superior referencia el inicio de la puerta superior; el
               // inferior referencia el final de la puerta inferior.
@@ -422,8 +435,19 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
             }
             break;
           case 'division': x=(i+1)*L/(n+1)-w/2; z=foot+TC; break;
-          case 'respaldo': y=baseDepth ?? P-d; z=foot+(innerH-h)/2; break;
+          case 'respaldo':
+            if (esBmw1 && MW > 0 && items.some((candidate) => candidate.p.nombre === 'entrepano_fijo')) {
+              y = baseDepth ?? P - d;
+              z = foot;
+            } else { y=baseDepth ?? P-d; z=foot+(innerH-h)/2; }
+            break;
           case 'travesano_frontal': {
+            if (esBmw1 && prefBase.endsWith('-SM') && p.nombre === 'refuerzo_delantero_gola') {
+              // El refuerzo vertical termina contra la cara inferior del fijo.
+              z = FI - h;
+              y = 20;
+              break;
+            }
             if (esBBLFD && p.nombre === 'refuerzo_vertical') {
               const frenteW = mm(Number(vars.door ?? 0));
               const reveal = mm(Number(vars.RV ?? (3.2 / 25.4)));
@@ -432,6 +456,11 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
               x = junta - w / 2;
               y = 0;
               z = TC;
+              break;
+            }
+            if (prefBase.startsWith('BMW-1') && p.nombre === 'refuerzo_delantero') {
+              z = A - TR;
+              y = 0;
               break;
             }
             if (esBBLFDSm && p.nombre === 'refuerzo_delantero') {
@@ -481,10 +510,15 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
             else if (esBlindDoorParametrico && p.nombre === 'frente') x=Number(vars.mano_derecha ?? 1) === 1 ? L-w : 0;
             if (config.z) {
               const explicitZ = Number(evalExpr(config.z, {
-                L, A, P, TC, TR, TF, TB, MO, HOOD, FS, FI, LP: w, AP: h, EP: d,
+                L, A, P, TC, TR, TF, TB, MO, MW, HOOD, FS, FI, LP: w, AP: h, EP: d,
                 I: i, N: n, W: w, D: d, H: h, X: x, Y: y, Z: z,
               }));
               if (Number.isFinite(explicitZ)) z=explicitZ;
+            }
+            if (prefBase.startsWith('BMW-1') && p.nombre === 'frente') y = -d;
+            if (prefBase.startsWith('BMW-1') && p.nombre === 'refuerzo_delantero') {
+              z = A - TR;
+              y = 0;
             }
             break;
           }
@@ -492,7 +526,11 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
             x=blind===item?0:(L-w)/2; z=blind===item?foot:A-h; y=-d;
             if (esBlindDoorParametrico && p.nombre.toLowerCase() === 'blind door') x=Number(vars.mano_derecha ?? 1) === 1 ? 0 : L-w;
             break;
-          case 'frente_gaveta': z=slot?.z??foot; y=-d; break;
+          case 'frente_gaveta': {
+            z=esBmw1?3.2:(slot?.z??foot);
+            y=-d;
+            break;
+          }
           case 'base_gaveta': {
             const tieneLateralesDeMadera = lateralDrawerHeights[drawerIndex] != null;
             x=(L-w)/2;
@@ -511,6 +549,12 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
           case 'lateral_gaveta': { const luzRiel=herrajesFijosDbFe(pref)||usaGavetaFeBmwBomh(pref)?13:12; x=i%2===0?TC+luzRiel:L-TC-luzRiel-w; y=10+(drawerIndex===interiorDrawerIndex?interiorDrawerOffsetY:0); z=(slot?.z??foot)+30+drawerBodyOffsetZ(drawerIndex); break; }
           case 'frente_interior': x=(L-w)/2; y=10+(drawerIndex===interiorDrawerIndex?interiorDrawerOffsetY:0); z=(slot?.z??foot)+30+drawerBodyOffsetZ(drawerIndex); break;
           case 'gola':
+            if (esBmw1 && prefBase.endsWith('-SM') && p.nombre === 'gola_madera') {
+              // La gola horizontal queda inmediatamente debajo del refuerzo.
+              y = 0;
+              z = FI - 80 - h;
+              break;
+            }
             if (esBBLFDSm && p.nombre === 'gola_madera') {
               const frenteW = mm(Number(vars.door ?? 0));
               const reveal = mm(Number(vars.RV ?? (3.2 / 25.4)));
@@ -541,7 +585,7 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
         }
         const defaults={x,y,z};
         let giro=0, confirmed=config.confirmado===true;
-        const ctx={L:width,A,P,TC,TR,TF,TB,MO,HOOD,FS,FI,LP:item.l,AP:item.a,EP:item.t,I:k,N:count,W:w,D:d,H:h,X:x,Y:y,Z:z};
+        const ctx={L:width,A,P,TC,TR,TF,TB,MO,MW,HOOD,FS,FI,LP:item.l,AP:item.a,EP:item.t,I:k,N:count,W:w,D:d,H:h,X:x,Y:y,Z:z};
         try {
           for(const axis of ['x','y','z'] as const) if(config[axis]) defaults[axis]=Number(evalExpr(config[axis],ctx));
           if(!Object.values(defaults).every(Number.isFinite)) throw new Error('Coordenada no finita');
@@ -569,7 +613,9 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
         }
         let recorte: PanelVisual['recorte'];
         let recortes: PanelVisual['recortes'];
-        const recortesConfig = esDbSmg && funcion === 'lateral'
+        const recortesConfig = esBmw1Smg && funcion === 'lateral'
+          ? [{ borde: 'frontal' as const, profundidad: '27', alto: '73', z: 'FI-73-Z' }]
+          : esDbSmg && funcion === 'lateral'
           ? (config.recortes ?? [
             { borde: 'frontal_superior' as const, profundidad: '27', alto: '73' },
             { borde: 'frontal_nivel_gaveta' as const, profundidad: '27', alto: '73' },
@@ -605,7 +651,7 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
     }
     // La caja FE se conserva completa; solo se baja su montaje lo necesario
     // para caber bajo la nueva gola de la gaveta inferior, sin cruzar la base.
-    if (esBmw1 && prefBase.endsWith('-SM')) {
+    if ((esBmw1 || esBomh1) && prefBase.endsWith('-SM')) {
       const golaInferior=scene.paneles.find(p=>p.modulo===mi&&p.nombre==='gola_madera');
       const cuerpos=scene.paneles.filter(p=>p.modulo===mi&&p.cajon&&p.funcion!=='frente_gaveta');
       if (golaInferior && cuerpos.length) {

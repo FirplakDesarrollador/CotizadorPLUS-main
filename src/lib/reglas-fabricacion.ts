@@ -37,6 +37,7 @@ export function normalizarPlantillasFabricacion<T extends Pieza>(piezas: readonl
     if (/^S?BFD-SMG(?:-SF)?$/.test(pref) && p.nombre === 'frente') p = { ...p, formula_cantidad: 'n_puertas', formula_largo: '(L-n_puertas*RV)/n_puertas' };
     if (/^DB(?:-|$)/.test(pref) && !/-FE(?:-|$)/.test(pref) && p.nombre === 'base_gaveta') p = { ...p, cantos: { ...p.cantos, largos: 2, anchos: 0 } };
     const largo = String(p.formula_largo ?? ''), ancho = String(p.formula_ancho ?? '');
+    const esBmw1 = /^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref);
     const invertida = (/\bA\b/.test(largo) && !/\bA\b/.test(ancho)) || (!/\bL\b/.test(largo) && /\bL\b/.test(ancho));
     if ((FRENTES_HEREDADOS.has(pref) || /^BOMH-1(?:-FE)?-SMG?(?:-SF)?$/.test(pref)) && p.rol_tablero === 'frente' && /^(frente|puerta)(_|$)/.test(p.nombre) && invertida) {
       p = { ...p, formula_largo: p.formula_ancho, formula_ancho: p.formula_largo, ...(p.visualizacion ? { visualizacion: { ...p.visualizacion, intercambiar: false } } : {}) };
@@ -45,10 +46,63 @@ export function normalizarPlantillasFabricacion<T extends Pieza>(piezas: readonl
       ...p, formula_largo: base.formula_largo, resta_largo: base.resta_largo,
       formula_ancho: '80/25.4', resta_ancho: 0,
     };
+    if (esBmw1 && p.nombre === 'fondo') p = {
+      ...p,
+      // El respaldo termina en la cara superior del entrepaño fijo; su altura
+      // sigue el vano MW en lugar de conservar la cota histórica de 241,33 mm.
+      formula_largo: 'MW > 0 ? A-1.5*TR-MW+TR/2 : 224.93/25.4+TR/2',
+      resta_largo: 0,
+      visualizacion: { ...p.visualizacion, z: '0', confirmado: true,
+        nota: 'Fondo inferior desde la base hasta la cara superior del entrepaño fijo.' },
+    };
     if (bomh && /^(frente_izq|frente_der)$/.test(p.nombre)) p = {
       ...p, formula_ancho: 'A-80/25.4-fijo_inferior_z-TR', resta_ancho: 0,
       visualizacion: { ...p.visualizacion, z: 'FI+TR', intercambiar: false },
     };
+    const esBmwMw = /^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref);
+    const esBomhMw = /^BOMH-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref);
+    if (esBmwMw && p.nombre === 'frente_gaveta') p = {
+      ...p, formula_largo: 'L-RV',
+      // Del borde inferior del fijo, 30 mm de construcción, hasta 3,2 mm
+      // sobre la base. El fijo se desplaza con el claro Alto MW.
+      formula_ancho: 'fijo_inferior_z-30/25.4-3.2/25.4',
+      resta_largo: 0, resta_ancho: 0,
+      visualizacion: { ...p.visualizacion, plano: 'XZ', funcion: 'frente_gaveta', intercambiar: false,
+        z: '3.2', x: '1.6', y: '-EP', confirmado: true,
+        nota: 'Frente de gaveta desde 30 mm bajo el fijo hasta 3,2 mm sobre la base; ancho L-3,2 mm.' },
+    };
+    if (esBmwMw && p.nombre === 'frente') p = {
+      ...p, formula_largo: 'L-RV',
+      // La cara inferior coincide con la cara inferior del fijo; la superior
+      // conserva la luz de 3,2 mm bajo el borde nominal del módulo.
+      formula_ancho: 'A-3.2/25.4-fijo_inferior_z',
+      resta_largo: 0, resta_ancho: 0,
+      visualizacion: { ...p.visualizacion, plano: 'XZ', funcion: 'frente', intercambiar: false,
+        z: 'FI', x: '1.6', y: '-EP', confirmado: true,
+        nota: 'Frente superior a ras de la cara inferior del fijo y con 3,2 mm de luz superior; ancho L-3,2 mm.' },
+    };
+    if (esBmwMw && p.nombre === 'entrepano_fijo') p = {
+      ...p,
+        visualizacion: { ...p.visualizacion, y: '0', z: 'FI', confirmado: true,
+        nota: 'El entrepaño fijo se desplaza con el claro Alto MW y queda entre ambos frentes.' },
+    };
+    if (esBomhMw && p.nombre === 'entrepano_fijo') {
+      const legacyZ = p.visualizacion?.z ?? (esBomhMw ? '332.8' : '224.93-H/2');
+      const topRefMm = esBomhMw ? '80' : 'TR';
+      p = {
+        ...p,
+        visualizacion: { ...p.visualizacion, y: '0', z: `MW > 0 ? A-${topRefMm}-TR-MW : (${legacyZ})`, confirmado: true,
+          nota: 'Entrepaño fijo con profundidad de base, al frente detrás de los frentes; cara superior al final del claro Alto MW.' },
+      };
+    }
+    if (esBomhMw && p.nombre === 'fondo') {
+      const topRefIn = '80/25.4';
+      p = {
+        ...p, formula_largo: `MW > 0 ? A-${topRefIn}-MW : (${p.formula_largo})`,
+        visualizacion: { ...p.visualizacion, z: '0', confirmado: true,
+          nota: 'Fondo inferior desde la cara inferior de la base hasta la cara superior del entrepaño fijo.' },
+      };
+    }
     if (/^BOMH-1-SMG?(?:-SF)?$/.test(pref) && p.nombre === 'trasero_gaveta') p = { ...p, formula_ancho: '68/25.4', resta_ancho: 0 };
     const carcasa = (/^base(?:_|$)/.test(p.nombre) && !/^base_gaveta(?:_|$)/.test(p.nombre))
       || /^tapa(?:_|$)/.test(p.nombre) || /refuerzo|gola/.test(p.nombre)
@@ -63,10 +117,37 @@ export function normalizarReglasPuertas<T extends Regla>(reglas: readonly T[]): 
   return reglas.map(r => r.variable === 'n_puertas' && /^\s*L\s*<=\s*21\s*$/.test(r.condicion) ? { ...r, condicion: 'L < 24' } : r);
 }
 
+/**
+ * Reglas geométricas de fabricación. En todas las variantes BMW-1 la cara
+ * inferior del entrepaño fijo sigue el claro Alto MW; el catálogo histórico
+ * la conserva fija en 224,93 mm y dejaría el mecanizado SMG fuera de nivel.
+ */
+export function normalizarReglasFabricacion<T extends Regla>(reglas: readonly T[], pref: string): T[] {
+  const normalizadas = normalizarReglasPuertas(reglas);
+  if (!/^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref)) return normalizadas;
+  const valor = 'MW > 0 ? A-1.5*TR-MW-TR/2 : 224.93/25.4-TR/2';
+  const resultado: T[] = [];
+  const vistas = new Set<string>();
+  for (const r of normalizadas) {
+    if (r.variable === 'fijo_inferior_z' || r.variable === 'fijo_superior_z') {
+      resultado.push({ ...r, condicion: 'true', valor, prioridad: 1 });
+      vistas.add(r.variable);
+    } else {
+      resultado.push(r);
+    }
+  }
+  for (const variable of ['fijo_superior_z', 'fijo_inferior_z']) {
+    if (!vistas.has(variable)) {
+      resultado.push({ variable, condicion: 'true', valor, prioridad: 1, tipo_mueble_id: null } as T);
+    }
+  }
+  return resultado;
+}
+
 /** El segundo eje de los entrepaños es su profundidad de fabricación. */
 export function ajustarEntrepanos<T extends Pieza>(piezas: readonly T[], pref: string): T[] {
   const tipo = pref.trim().toUpperCase();
-  const fijoComoBase = /^(?:PC-MO(?:-SMG?)?|(?:BMW|BOMH)-1(?:-FE)?-SMG?)(?:-SF)?$/.test(tipo);
+  const fijoComoBase = /^(?:PC-MO(?:-SMG?)?|(?:BMW|BOMH)-1(?:-FE)?(?:-SMG?)?)(?:-SF)?$/.test(tipo);
   const base = piezas.find(p => p.nombre === 'base' || p.nombre === 'base_tapa');
   const formula = tipo === 'B-SF' ? '350/25.4'
     : /^(B|B-FE)(?:-SF)?$/.test(tipo) ? '300/25.4'

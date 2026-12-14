@@ -16,18 +16,20 @@ function color(p:PanelVisual) {
   if(/travesano/.test(p.funcion)) return '#718456';
   return '#718096';
 }
-function corners(p:PanelVisual, opening:number, drawer:string): number[][] {
+function corners(p:PanelVisual, opening:number, drawer:string, explode=0): number[][] {
   const angle=p.giro*Math.PI/180, c=Math.cos(angle),s=Math.sin(angle);
   const dy=p.cajon && p.cajon===drawer?-opening:0;
-  return [0,p.h].flatMap(z=>[[0,0],[p.w,0],[p.w,p.d],[0,p.d]].map(([x,y])=>[p.x+x*c-y*s,p.y+y*c+x*s+dy,p.z+z]));
+  const shift=explode&&p.modulo===0&&p.rol==='frente'?(p.funcion==='frente_gaveta'?-explode:p.funcion==='frente'?explode:0):0;
+  return [0,p.h].flatMap(z=>[[0,0],[p.w,0],[p.w,p.d],[0,p.d]].map(([x,y])=>[p.x+x*c-y*s,p.y+shift+y*c+x*s+dy,p.z+shift+z]));
 }
 const project=(c:number[],view:View)=>view==='front'?[c[0],-c[2]]:view==='side'?[c[1],-c[2]]:[c[0],-c[1]];
-function projectedOutline(p:PanelVisual, view:View, opening:number, drawer:string) {
+function projectedOutline(p:PanelVisual, view:View, opening:number, drawer:string, explode=0) {
   const recortes = p.recortes ?? (p.recorte ? [p.recorte] : []);
   if (view==='side' && recortes.length && p.giro===0) {
-    return contornoLateral(p,opening,drawer).map(c=>project(c,view));
+    const shift=explode&&p.modulo===0&&p.rol==='frente'?(p.funcion==='frente_gaveta'?-explode:p.funcion==='frente'?explode:0):0;
+    return contornoLateral({...p,y:p.y+shift,z:p.z+shift},opening,drawer).map(c=>project(c,view));
   }
-  return convexHull(corners(p,opening,drawer).map(c=>project(c,view)));
+  return convexHull(corners(p,opening,drawer,explode).map(c=>project(c,view)));
 }
 function convexHull(points:number[][]) {
   const unique=[...new Map(points.map(([x,y])=>[`${x}:${y}`,[x,y]])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
@@ -37,7 +39,7 @@ function convexHull(points:number[][]) {
   return [...half(unique).slice(0,-1),...half([...unique].reverse()).slice(0,-1)];
 }
 
-function Drawing({scene,view,selected,onSelect,solid,opening,drawer}:{scene:EscenaMueble;view:View;selected:string;onSelect:(id:string)=>void;solid:boolean;opening:number;drawer:string}) {
+function Drawing({scene,view,selected,onSelect,solid,opening,drawer,explode}:{scene:EscenaMueble;view:View;selected:string;onSelect:(id:string)=>void;solid:boolean;opening:number;drawer:string;explode:number}) {
   const ref=useRef<HTMLDivElement>(null);
   const [width,setWidth]=useState(300);
   useEffect(()=>{
@@ -45,7 +47,7 @@ function Drawing({scene,view,selected,onSelect,solid,opening,drawer}:{scene:Esce
     const resize=()=>setWidth(host.getBoundingClientRect().width);
     resize(); const observer=new ResizeObserver(resize);observer.observe(host); return()=>observer.disconnect();
   },[]);
-  const shapes=scene.paneles.map(p=>({p,points:projectedOutline(p,view,opening,drawer)}));
+  const shapes=scene.paneles.map(p=>({p,points:projectedOutline(p,view,opening,drawer,view==='front'?0:explode)}));
   const all=shapes.flatMap(s=>s.points);
   // Include the nominal module envelope even in front-only or open configurations.
   for(const m of scene.modulos) for(const x of [m.x,m.x+m.largo]) for(const y of [0,m.profundo]) for(const z of [m.z,m.z+m.alto]) all.push(project([x,y,z],view));
@@ -79,7 +81,7 @@ function Drawing({scene,view,selected,onSelect,solid,opening,drawer}:{scene:Esce
 }
 
 export default function MuebleVisualizer({scene}:{scene?:EscenaMueble}) {
-  const [selected,setSelected]=useState(''),[solid,setSolid]=useState(false),[opening,setOpening]=useState(0),[drawer,setDrawer]=useState('');
+  const [selected,setSelected]=useState(''),[solid,setSolid]=useState(false),[opening,setOpening]=useState(0),[drawer,setDrawer]=useState(''),[explode,setExplode]=useState(0);
   const drawers=useMemo(()=>[...new Set(scene?.paneles.map(p=>p.cajon).filter((v):v is string=>!!v)??[])], [scene]);
   if(!scene) return <section className="bg-white rounded-2xl border border-slate-200 p-5"><h3 className="font-medium text-slate-900">Visualización del mueble</h3><p className="text-sm text-slate-500 mt-2">Vuelve a calcular para generar las tres vistas de este resultado guardado.</p></section>;
   const active=scene.paneles.find(p=>p.id===selected), selectedId=active?.id??'';
@@ -90,9 +92,10 @@ export default function MuebleVisualizer({scene}:{scene?:EscenaMueble}) {
       <label className="text-xs text-slate-600 space-y-1"><span>Representación</span><select className={input} value={solid?'solid':'xray'} onChange={e=>setSolid(e.target.value==='solid')}><option value="xray">Piezas en transparencia</option><option value="solid">Exterior ensamblado</option></select></label>
       <label className="text-xs text-slate-600 space-y-1"><span>Pieza resaltada</span><select className={input} value={selectedId} onChange={e=>setSelected(e.target.value)}><option value="">Todas las piezas</option>{scene.paneles.map((p,i)=><option key={p.id} value={p.id}>{i+1}. {p.pref} · {p.nombre}</option>)}</select></label>
     </div>
-    {scene.paneles.length>0?<div className="grid grid-cols-1 xl:grid-cols-3 gap-4">{(['front','side','top'] as View[]).map(view=><Drawing key={view} scene={scene} view={view} selected={selectedId} onSelect={setSelected} solid={solid} opening={opening} drawer={activeDrawer}/>)}</div>:<p className="text-sm text-slate-600">El resultado no contiene piezas con volumen representable.</p>}
+    {scene.paneles.length>0?<div className="grid grid-cols-1 xl:grid-cols-3 gap-4">{(['front','side','top'] as View[]).map(view=><Drawing key={view} scene={scene} view={view} selected={selectedId} onSelect={setSelected} solid={solid} opening={opening} drawer={activeDrawer} explode={explode}/>)}</div>:<p className="text-sm text-slate-600">El resultado no contiene piezas con volumen representable.</p>}
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600"><span>□ Carcasa</span><span className="text-amber-700">□ Frentes</span><span className="text-cyan-700">□ Gavetas</span><span className="text-lime-700">□ Travesaños</span><span className="text-violet-700">□ Gola</span><span className="text-yellow-700">□ Tarugos</span></div>
     {drawers.length>0&&<div className="grid sm:grid-cols-2 gap-3"><label className="text-xs text-slate-600 space-y-1"><span>Gaveta</span><select className={input} value={activeDrawer} onChange={e=>{setDrawer(e.target.value);setOpening(0);}}>{drawers.map((d,i)=><option key={d} value={d}>{scene.modulos[Number(d.split(':')[0])]?.pref} · {d.includes('int') ? 'gaveta interior (oculta)' : `gaveta ${i+1}`}</option>)}</select></label><label className="text-xs text-slate-600 space-y-2"><span>Apertura ilustrativa · {opening} mm</span><input aria-label="Apertura ilustrativa" className="block w-full accent-slate-800" type="range" min={0} max={Math.min(350,...scene.modulos.map(m=>m.profundo*.65))} step={10} value={opening} onChange={e=>setOpening(Number(e.target.value))}/></label></div>}
+    {scene.modulos.some(m=>/^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/.test(m.pref))&&<label className="block max-w-xl text-xs text-slate-600 space-y-2"><span>Separación ilustrativa de frentes · {explode} mm</span><input aria-label="Separación ilustrativa de frentes" className="block w-full accent-slate-800" type="range" min={0} max={80} step={5} value={explode} onChange={e=>setExplode(Number(e.target.value))}/></label>}
     <p className="text-xs text-slate-600 break-words" aria-live="polite">{active?`${active.nombre} · ${active.material} · corte ${mm(active.largo)} × ${mm(active.ancho)} × ${mm(active.espesor)} mm · posición ${mm(active.x)}, ${mm(active.y)}, ${mm(active.z)} mm. ${active.nota}`:'Selecciona una pieza para identificarla en las tres vistas. Las posiciones inferidas se pueden ajustar en Diseño de muebles.'}</p>
     {(scene.avisos.length>0||scene.omitidas.length>0)&&<details className="text-xs text-slate-600"><summary className="cursor-pointer">Alcance del montaje{scene.omitidas.length?` · ${scene.omitidas.length} filas sin volumen`:''}</summary><ul className="list-disc pl-5 space-y-1 mt-2">{scene.avisos.map((s,i)=><li key={`a${i}`}>{s}</li>)}{scene.omitidas.map((s,i)=><li key={`o${i}`}>{s}</li>)}</ul></details>}
   </section>;

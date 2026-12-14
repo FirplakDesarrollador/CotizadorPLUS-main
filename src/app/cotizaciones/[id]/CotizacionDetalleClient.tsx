@@ -9,6 +9,7 @@ import EntregaPanel from './EntregaPanel';
 import { areasParaEntrega, calcularRecargoEntrega, resumirEntrega, type ConfigEntrega, type ParametrosDdp } from '@/lib/entrega-cotizacion';
 import { eliminarCotizacionAction, actualizarCotizacionAction, reordenarCocinasAction, guardarEntregaAction } from '../actions';
 import VersionesCotizacion from './VersionesCotizacion';
+import ListadoCotizacion from './ListadoCotizacion';
 import type { CotizacionVersion } from '@/lib/cotizaciones';
 import { CLAVE_CONFIG_FAMILIA, type FamiliaMaterial } from '@/lib/muebles';
 import { calcularMargenGlobalProyecto } from '@/lib/module-groups';
@@ -382,6 +383,7 @@ export default function CotizacionDetalleClient({
           }}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
         >🖨 Print / PDF (English)</a>
+        <ListadoCotizacion cocinas={seccionesOrdenadas} lineasSinCocina={lineasSinCocina} cotizacionId={cotizacionId} />
         <VersionesCotizacion cotizacionId={cotizacionId} versiones={versiones} estado={cabecera.estado} />
       </div>
 

@@ -34,6 +34,7 @@ export type SimuladorModuloValues = {
   manoPuerta?: '' | 'L' | 'R';
   hornoLargo: string;
   hornoAlto: string;
+  altoMw: string;
   mo: string;
   hood: string;
   free: string;
@@ -98,6 +99,7 @@ export const initialModuloValues: SimuladorModuloValues = {
   manoPuerta: '',
   hornoLargo: '',
   hornoAlto: '',
+  altoMw: '',
   mo: '',
   hood: '',
   free: '',
@@ -151,6 +153,7 @@ export const getModuloValues = (state: Partial<SimuladorModuloValues>): Simulado
   manoPuerta: state.manoPuerta === 'L' || state.manoPuerta === 'R' ? state.manoPuerta : '',
   hornoLargo: medidaGuardada(state.hornoLargo),
   hornoAlto: medidaGuardada(state.hornoAlto),
+  altoMw: medidaGuardada(state.altoMw),
   mo: medidaGuardada(state.mo),
   hood: medidaGuardada(state.hood),
   free: medidaGuardada(state.free),

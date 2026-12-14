@@ -170,3 +170,32 @@ Previsualización en `.tmp/previsualizar-fijos-pc-mo.ts`; aplicación autorizada
 en `.tmp/sincronizar-fijos-pc-mo.ts`; informe de cambios y respaldo en
 `.tmp/pc-correcciones-sincronizacion.json`. Evidencia PDF y navegador en
 `.tmp/pc-mo-autorizado-*`.
+
+## Corrección BMW-1: fondo y piezas Gola bajo el fijo
+
+En todas las variantes BMW-1 y BMW-1-FE, incluidas SM, SMG y SF, el fondo termina en la cara superior real del entrepaño fijo. Para MW positivo, la cota superior sigue `A - TR - MW`; sin MW conserva la altura predeterminada derivada del fijo. Las variantes SM/SMG actualizan `fijo_inferior_z` para seguir el mismo nivel del fijo cuando cambia MW, manteniendo los 30 mm entre el frente de gaveta y el frente superior.
+
+En BMW-1-SM, BMW-1-FE-SM y BMW-1-FE-SM-SF, el refuerzo delantero Gola vertical termina contra la cara inferior del fijo, a 20 mm del frente. La gola de madera conserva su orientación horizontal y queda inmediatamente debajo del refuerzo. En SMG, el mecanizado lateral de 27 × 73 mm conserva la medida y termina bajo la cara inferior del fijo. La migración `0284_bmw_fondo_y_gola_bajo_fijo.sql` persiste estos ajustes en el catálogo.
+
+La normalización de fabricación aplica la altura variable del fondo en runtime. Las pruebas de `pc-bmw-bomh-gola.test.ts` comprueban el alcance del fondo hasta la cara superior del fijo y las cotas/orientación del par refuerzo-gola. La verificación integral del protocolo de PDF no es pertinente: no cambia impresión, cotizaciones históricas ni valores.
+
+### Frentes BMW-1: ancho L−3,2 mm y 30 mm reales (2026-12-14)
+
+- `frente_gaveta` mide `L-3,2 mm` de ancho y va desde 3,2 mm sobre la base
+  hasta 30 mm bajo la cara inferior del fijo. Su altura es
+  `fijo_inferior_z-30/25.4-3.2/25.4` en pulgadas.
+- El frente superior mide `L-3,2 mm` y va desde la cara inferior del fijo hasta
+  3,2 mm bajo el borde superior del módulo:
+  `A-3.2/25.4-fijo_inferior_z`.
+- Ambos quedan centrados con 1,6 mm de retiro por lado (`x = 1,6 mm`), se
+  montan por fuera del casco (`y = -EP`) y conservan el plano `XZ` sin
+  intercambiar ejes.
+- `entrepano_fijo` se visualiza desde su cara inferior (`z = FI`). Las reglas
+  `fijo_inferior_z`/`fijo_superior_z` siguen
+  `MW > 0 ? A-1.5*TR-MW-TR/2 : 224.93/25.4-TR/2`; con `TR = 15` y `MW = 18` la
+  cara inferior queda en 274,8 mm.
+- El mecanizado SMG de 27 × 73 mm termina exactamente en `FI`, siempre bajo el
+  fijo, y el par refuerzo/gola SM cuelga de esa misma cota.
+- `normalizarReglasFabricacion` reescribe e inyecta las reglas BMW-1 en runtime;
+  la migración `0285_bmw1_frentes_30mm_y_ancho_l_menos_32.sql` persiste las
+  fórmulas y la orientación finales.

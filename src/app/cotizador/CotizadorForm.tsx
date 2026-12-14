@@ -1,7 +1,7 @@
 'use client';
 import { puertasSegunReglas, requiereManoPuerta, type ManoPuerta } from '@/lib/mano-puerta';
 import type { Regla } from '@/lib/engine';
-import { usaTableroGaveta, tableroGaveta15, herrajesFijosDbFe } from '@/lib/gavetas';
+import { usaTableroGaveta, tableroGaveta15, herrajesFijosDbFe, esVarianteBmw1 } from '@/lib/gavetas';
 import HerrajesGaveta from '@/components/HerrajesGaveta';
 import { usaHoodSm, validarHoodSm } from '@/lib/hood-sm';
 import { convertirExacto } from '@/lib/module-groups';
@@ -20,7 +20,7 @@ import Campo from '@/components/Campo';
 import Combobox from '@/components/Combobox';
 import MuebleVisualizer from '@/components/MuebleVisualizer';
 import { TIPS_COTIZADOR } from '@/lib/tooltips';
-import { altoPorDefectoIn, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaMedidasMoHood, esTwMo, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, orientarPieza, nombrePieza, ordenarPiezasDespiece, type SistemaFrente } from '@/lib/muebles';
+import { altoPorDefectoIn, altoRefuerzoSuperiorMwMm, etiquetaTipologiaDb, esTipologiaDbFe, tipologiasDbParaPrefijo, DB_SM_TIPOLOGIAS, DB_SM_FE_TIPOLOGIAS, DB_SMG_TIPOLOGIAS, DB_SMG_FE_TIPOLOGIAS, PCFD_CONFIGURACIONES, SISTEMAS_FRENTE, esTipologiaDbSm, esTipologiaDbSmFe, esTipologiaDbSmFeSf, esTipologiaDbSmSf, esTipologiaDbSmG, esTipologiaDbSmGFe, esTipologiaDbSmGSf, obtenerTipologiasDbSmFeSf, obtenerTipologiasDbSmSf, obtenerTipologiasDbSmGSf, permiteRemovible, permiteTipologiaDb, tkPredeterminadoTorre, usaHuecoHornoParametrico, usaAltoMicroondas, usaMedidasMoHood, esTwMo, usaMoTorre, usaPuertaParametrica, usaPuertaSupTorre, usaTkTorre, orientarPieza, nombrePieza, ordenarPiezasDespiece, type SistemaFrente } from '@/lib/muebles';
 import { codigoComercial, codigoGrupo, parseMedida, type SistemaMedida } from '@/lib/module-groups';
 import { presetMaterialesTipologia, usaCajaMaterialFrente, usaFondoMaterialFrente } from '@/lib/materiales-proyecto';
 import { esPanel, nombrePanel, etiquetaTipoModulo } from '@/lib/nombres-modulos';
@@ -176,6 +176,8 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
   const setHornoLargo = (v: string) => setStore({ hornoLargo: v });
   const hornoAlto = store.hornoAlto ?? '';
   const setHornoAlto = (v: string) => setStore({ hornoAlto: v });
+  const altoMw = store.altoMw ?? '';
+  const setAltoMw = (v: string) => setStore({ altoMw: v });
   const mo = store.mo ?? '';
   const setMo = (v: string) => setStore({ mo: v });
   const hood = store.hood ?? '';
@@ -296,9 +298,10 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
   const puertasActuales = puertasSegunReglas(tipoActual?.reglasPuertas, { largo: parseMedida(largo), alto: parseMedida(alto), prof: parseMedida(prof), unidad }, npuertas === '' ? undefined : Number(npuertas));
   const pideMano = requiereManoPuerta(tipoPref, puertasActuales);
   const usaHuecoHorno = usaHuecoHornoParametrico(tipoPref);
+  const usaMw = usaAltoMicroondas(tipoPref);
   const usaMoHood = [tipoActual?.pref, tipoActual?.pref_imperial, tipoActual?.pref_metrico].some(usaMedidasMoHood);
   const usaHood = usaHoodSm(tipoActual?.pref);
-  const usaRiel = usaTableroGaveta(tipoPref) || (usaTipologiaDb && conHerrajes) || usaTipologiaDbSmFeSf || usaTipologiaDbSmg || usaTipologiaDbSmgFe || usaTipologiaDbSmgSf || esPCFD;
+  const usaRiel = usaTableroGaveta(tipoPref) || esVarianteBmw1(tipoPref) || (usaTipologiaDb && conHerrajes) || usaTipologiaDbSmFeSf || usaTipologiaDbSmg || usaTipologiaDbSmgFe || usaTipologiaDbSmgSf || esPCFD;
   function handleTipoChange(v: string) {
     const tipoSeleccionado = v === DB_SM_FE_SF_GROUP_VALUE
       ? tipologiasDbSmFeSf[0]
@@ -332,6 +335,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
     setBarraCodigo('');
     setPcfdConfig('');
     setDoor('');
+    setAltoMw('');
     setFree('');
     setDoorHand('R');
     if (usaMedidasMoHood(tipoSeleccionado.pref)) {
@@ -394,6 +398,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
     if (door !== '' && Number.isFinite(parseMedida(door))) setDoor(String(convertir(parseMedida(door), unidad, nu)));
     if (hornoLargo !== '' && Number.isFinite(parseMedida(hornoLargo))) setHornoLargo(String(convertir(parseMedida(hornoLargo), unidad, nu)));
     if (hornoAlto !== '' && Number.isFinite(parseMedida(hornoAlto))) setHornoAlto(String(convertir(parseMedida(hornoAlto), unidad, nu)));
+    if (altoMw !== '' && Number.isFinite(parseMedida(altoMw))) setAltoMw(String(convertir(parseMedida(altoMw), unidad, nu)));
     if (mo !== '' && Number.isFinite(parseMedida(mo))) setMo(String(convertir(parseMedida(mo), unidad, nu)));
     if (hood !== '' && Number.isFinite(parseMedida(hood))) setHood(String(usaHood ? convertirExacto(parseMedida(hood), unidad, nu) : convertir(parseMedida(hood), unidad, nu)));
     if (free !== '' && Number.isFinite(parseMedida(free))) setFree(String(convertirExacto(parseMedida(free), unidad, nu)));
@@ -421,7 +426,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
 
   function validarDimensionesActivas() {
     if (pideMano && !manoPuerta) { setError('Selecciona L o R para la apertura del mueble de una puerta.'); return false; }
-    if (usaTableroGaveta(prefMaterial) && conHerrajes && !herrajesFijosDbFe(prefMaterial) && ((!herrajesExcl.includes("riel") && !rielCodigo) || (!herrajesExcl.includes("barra") && Number(nbarras) > 0 && !barraCodigo))) { setError("Selecciona el tipo de riel y de barra que deseas incluir."); return false; }
+    if ((usaTableroGaveta(prefMaterial ?? '') || esVarianteBmw1(prefMaterial ?? '')) && conHerrajes && !herrajesFijosDbFe(prefMaterial) && (!herrajesExcl.includes("riel") && !rielCodigo || usaTableroGaveta(prefMaterial ?? '') && !herrajesExcl.includes("barra") && Number(nbarras) > 0 && !barraCodigo)) { setError("Selecciona el tipo de riel y de barra que deseas incluir."); return false; }
     if (usaHood) {
       try { validarHoodSm(parseMedida(alto), hood.trim() === '' ? undefined : parseMedida(hood), free.trim() === '' ? undefined : parseMedida(free)); }
       catch (error) { setError((error as Error).message); return false; }
@@ -433,6 +438,17 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
     if (usaTwMo && (!(parseMedida(mo) > 0) || !(parseMedida(mo) < parseMedida(alto)))) {
       setError('Ingresa un alto libre para el microondas menor que el alto del mueble.');
       return false;
+    }
+    if (usaMw) {
+      const valor = parseMedida(altoMw);
+      const tcMm = Number(tableros.find(t => t.codigo === preset.caja)?.espesor_mm ?? 15);
+      const trMm = Number(tableros.find(t => t.codigo === (preset.refuerzo || preset.caja))?.espesor_mm ?? 15);
+      const topRefMm = altoRefuerzoSuperiorMwMm(tipoPref, trMm);
+      const altoLibreInferior = parseMedida(alto) - convertirExacto(topRefMm + trMm + tcMm, 'mm', unidad) - valor;
+      if (!(valor > 0) || !(altoLibreInferior > convertirExacto(10, 'mm', unidad))) {
+        setError('Alto MW debe ser mayor que cero y dejar espacio suficiente para la gaveta y la base.');
+        return false;
+      }
     }
     if (usaMoHood) {
       const moValue = parseMedida(mo);
@@ -471,6 +487,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
       overrides.horno_largo = convertir(parseMedida(modulo.hornoLargo), unidad, 'in');
       overrides.horno_alto = convertir(parseMedida(modulo.hornoAlto), unidad, 'in');
     }
+    if (usaAltoMicroondas(pref)) overrides.MW = convertirExacto(parseMedida(modulo.altoMw), unidad, 'in');
     if (usaMoTorre(pref)) overrides.MO = convertir(parseMedida(modulo.mo), unidad, 'in');
     if (esTwMo(pref)) overrides.MO = convertirExacto(parseMedida(modulo.mo), unidad, 'in');
     if (usaMedidasMoHood(pref)) {
@@ -509,8 +526,8 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
       herrajesExcluidos: modulo.conHerrajes && modulo.herrajesExcl.length ? modulo.herrajesExcl : undefined,
       cantoFrentes: modulo.cantoFrentes || undefined,
       cantoCaja: modulo.cantoCaja || undefined,
-      barraCodigo: usaTableroGaveta(pref) && !herrajesFijosDbFe(pref) ? (modulo.barraCodigo ?? '') : undefined,
-      rielCodigo: (usaTableroGaveta(pref) || permiteTipologiaDb(pref) || esTipologiaDbSmFeSf(pref) || esTipologiaDbSmG(pref) || esTipologiaDbSmGFe(pref) || esTipologiaDbSmGSf(pref) || pref === 'PCFD') && modulo.rielCodigo ? (esTipologiaDbFe(pref) ? 'RIELFE500' : modulo.rielCodigo) : undefined,
+      barraCodigo: (usaTableroGaveta(pref) || esVarianteBmw1(pref)) && !herrajesFijosDbFe(pref) ? (modulo.barraCodigo ?? '') : undefined,
+      rielCodigo: (usaTableroGaveta(pref) || esVarianteBmw1(pref) || permiteTipologiaDb(pref) || esTipologiaDbSmFeSf(pref) || esTipologiaDbSmG(pref) || esTipologiaDbSmGFe(pref) || esTipologiaDbSmGSf(pref) || pref === 'PCFD') && modulo.rielCodigo ? (esTipologiaDbFe(pref) ? 'RIELFE500' : modulo.rielCodigo) : undefined,
       door: usaPuertaParametrica(pref) && modulo.door !== '' ? parseMedida(modulo.door) : undefined,
       doorHand: usaPuertaParametrica(pref) ? modulo.doorHand : undefined,
       manoPuerta: modulo.manoPuerta || undefined,
@@ -872,6 +889,12 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
         {usaTwMo && (
           <Field label={`Alto libre del microondas (${unidad})`}>
             <input type="text" required value={mo} onChange={(e) => setMo(e.target.value)} className="inp" />
+          </Field>
+        )}
+        {usaMw && (
+          <Field label={`Alto MW (${unidad})`}>
+            <input type="text" required value={altoMw} onChange={(e) => setAltoMw(e.target.value)} className="inp" />
+            <p className="mt-1 text-xs text-slate-500">Claro libre desde debajo del refuerzo delantero hasta encima del entrepaño fijo.</p>
           </Field>
         )}
         {usaMoHood && (

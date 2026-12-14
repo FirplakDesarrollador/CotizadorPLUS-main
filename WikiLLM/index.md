@@ -113,4 +113,4 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 - [SVFDH y SVFDH-SMG](wiki/svfdh.md) - Clones SVFD con dimensiones visibles y frente SMG reducido 30 mm.
 - [Validación de entrepaños en HDR](wiki/hdr_validacion_entrepanos.md) - Contraste de configuraciones guardadas con reglas actuales, revisión previa a exportar y auditoría de 837 módulos.
 
-- [PC, BMW y BOMH SM/SMG](wiki/pc_bmw_bomh_sm_smg.md) - Doce copias; fijos iguales a bases, gavetas pequeñas FE/Tandem, profundidad FE, frentes BOMH y contornos SMG corregidos; catálogo BBL/BBLFD y recálculo autorizado de dos líneas históricas PC-MO.
+- [PC, BMW y BOMH SM/SMG](wiki/pc_bmw_bomh_sm_smg.md) - Doce copias; fijos iguales a bases, gavetas pequeñas FE/Tandem, profundidad FE, frentes BMW-1 de L−3,2 mm con 30 mm reales entre fachadas, frentes BOMH y contornos SMG corregidos; catálogo BBL/BBLFD y recálculo autorizado de dos líneas históricas PC-MO.

@@ -127,7 +127,9 @@ export function derivarVars(
   while (pendientes.length > 0) {
     const siguientes: string[] = [];
     for (const variable of pendientes) {
-      const ctx = { ...dims, ...extra, ...out, ...overrides };
+      // Las líneas históricas sin Alto MW evalúan las reglas con 0, igual que
+      // el cálculo de piezas; así una regla BMW no rompe por variable ausente.
+      const ctx = { MW: 0, ...dims, ...extra, ...out, ...overrides };
       let bloqueada = false;
       for (const r of byVar[variable]) {
         try {
@@ -214,7 +216,13 @@ export function calcularMueble(inp: CalcInput): Breakdown {
   const dims = inp.dims;
   const geo = geoVars(inp);
   const vars = derivarVars(inp.reglas, dims, inp.overrides || {}, geo);
-  const V: Record<string, number> = { ...dims, ...geo, ...vars };
+  // Alto MW es una cota de claro libre usada por las fórmulas de paneles; 0 en líneas previas.
+  // Legacy cotizaciones pueden no guardar las cotas del entrepaño fijo. Las
+  // fórmulas antiguas que las referencian deben evaluar con cero en ese caso.
+  const V: Record<string, number> = {
+    MW: 0, fijo_inferior_z: 0, fijo_superior_z: 0,
+    ...dims, ...geo, ...vars,
+  };
   const num = (e: string | number | null | undefined) => Number(evalExpr(e, V));
 
   const areaPorRol: Record<string, number> = {};
@@ -404,6 +412,11 @@ export function calcularMueble(inp: CalcInput): Breakdown {
       fijados.set('riel', { codigo, cantidad: num(riel?.formula_cantidad) || gavetasDescripcion(piezasDet) || vars.n_cajones || 0 });
     }
   }
+  if (/^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref) && modo !== 'solo_frentes') {
+    const rielFe = /-FE(?:-|$)/i.test(pref);
+    const rielPlantilla = plantilla.find(h => h.rol === 'riel');
+    fijados.set('riel', { codigo: rielFe ? 'RIELFE500' : inp.rielCodigo || rielPlantilla?.herraje_codigo || 'RIELTANDEM', cantidad: gavetasDescripcion(piezasDet) || vars.n_cajones || 0 });
+  }
   let tieneBarraPlantilla = false;
   for (const hp of plantilla) {
     const rolHerraje = String(hp.rol).toLowerCase();
@@ -421,8 +434,11 @@ export function calcularMueble(inp: CalcInput): Breakdown {
     const cant = esBarra ? paresBarras : rolHerraje === 'bisagra'
       ? cantidadBisagras(piezasDet, hp.herraje_codigo, num(hp.formula_cantidad))
       : num(hp.formula_cantidad);
-    if (cant > 0 && ((rolHerraje === 'riel' && inp.rielCodigo === '') || (esBarra && inp.barraCodigo === ''))) throw new Error(`Selecciona el tipo de ${rolHerraje}.`);
-    const codigo = rolHerraje === 'riel' ? (inp.rielCodigo || hp.herraje_codigo) : esBarra ? (inp.barraCodigo || hp.herraje_codigo) : hp.herraje_codigo;
+    // BMW-1 usa la barra estándar cuando la línea no eligió una; el resto de
+    // tipologías sigue exigiendo la selección explícita del tipo de barra.
+    const esBmw = /^BMW-1/i.test(pref);
+    if (cant > 0 && ((rolHerraje === 'riel' && inp.rielCodigo === '') || (esBarra && !esBmw && inp.barraCodigo === ''))) throw new Error(`Selecciona el tipo de ${rolHerraje}.`);
+    const codigo = rolHerraje === 'riel' ? (inp.rielCodigo || hp.herraje_codigo) : esBarra ? (inp.barraCodigo || (esBmw ? 'BARRAEST' : hp.herraje_codigo)) : hp.herraje_codigo;
     const precio = Number((inp.herrajesByCode[codigo || ''] || {}).precio || 0);
     const costo = cant * precio;
     costoHerrajes += costo;

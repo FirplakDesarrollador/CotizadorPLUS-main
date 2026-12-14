@@ -332,6 +332,16 @@ export function usaHuecoHornoParametrico(pref: string | null | undefined): boole
   return /^BOMH-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/.test(String(pref ?? '').toUpperCase());
 }
 
+/** Variantes BMW-1 que requieren claro superior de microondas. */
+export function usaAltoMicroondas(pref: string | null | undefined): boolean {
+  return /^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(String(pref ?? '').trim());
+}
+
+/** Alto vertical (mm) ocupado por el refuerzo delantero superior en BMW-1 (horizontal) vs BOMH-1 (vertical 80 mm). */
+export function altoRefuerzoSuperiorMwMm(pref: string | null | undefined, espesorRefuerzoMm: number): number {
+  return /^BOMH-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(String(pref ?? '').trim()) ? 80 : espesorRefuerzoMm;
+}
+
 // Familias con pares base/removible verificados en las hojas de ruta. Fuera de
 // esta lista la opción se bloquea: la regla estructural (rails más anchos, base
 // más profunda, fondo reorientado) no se extrapola sin datos.

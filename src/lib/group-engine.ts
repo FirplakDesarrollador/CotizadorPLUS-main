@@ -45,7 +45,7 @@ function longSideCm(formato: string | null | undefined): number | null {
 function evaluated(pieza: Pieza, calc: CalcInput) {
   const geo = geoVars(calc);
   const vars = derivarVars(calc.reglas, calc.dims, calc.overrides ?? {}, geo);
-  const V = { ...calc.dims, ...geo, ...vars };
+  const V = { MW: 0, ...calc.dims, ...geo, ...vars };
   return {
     cantidad: Number(evalExpr(pieza.formula_cantidad, V)),
     largo: Number(evalExpr(pieza.formula_largo, V)) - Number(pieza.resta_largo || 0),

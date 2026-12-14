@@ -78,3 +78,9 @@ mm, `trasero_gaveta_grande` de `L-86 mm` × 180 mm, `contraparche_grande` de
 El trasero lleva enchape en ambos lados largos y seis tarugos; el contraparche
 también lleva seis tarugos. El herraje cambia exclusivamente de `RIELTANDEM` a
 `RIELFE500`; conserva la manija, patas y tornillos de BOMH-1.
+
+## Alto MW, entrepaño fijo adelante y fondo inferior
+
+Comparte con `BMW-1` el control paramétrico `Alto MW` para todas sus
+variantes (`BOMH-1*`), conservando su `refuerzo_delantero` vertical de 80 mm en
+la parte superior. Ver [BMW-1 y `Alto MW`](bmw_1_hoja_real.md#control-paramétrico-alto-mw-todas-las-variantes-bmw-1-y-bomh-1).

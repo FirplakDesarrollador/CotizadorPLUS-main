@@ -5,18 +5,19 @@ import type { CalcInput, Pieza, Regla } from '../src/lib/engine';
 import { toInches } from '../src/lib/engine';
 import { calcularGrupoFisico, type PreparedGroupMember } from '../src/lib/group-engine';
 import { construirVisualizacion } from '../src/lib/visualizacion';
-import { normalizarPlantillasFabricacion, ajustarEntrepanos } from '../src/lib/reglas-fabricacion';
-import { usaTkTorre, usaMoTorre, usaPuertaSupTorre, usaHuecoHornoParametrico, usaPuertaParametrica, altoPorDefectoIn } from '../src/lib/muebles';
+import { normalizarPlantillasFabricacion, normalizarReglasFabricacion, ajustarEntrepanos } from '../src/lib/reglas-fabricacion';
+import { usaTkTorre, usaMoTorre, usaPuertaSupTorre, usaHuecoHornoParametrico, usaAltoMicroondas, usaPuertaParametrica, altoPorDefectoIn } from '../src/lib/muebles';
 import { codigoComercial } from '../src/lib/module-groups';
 import { validarMontaje } from '../src/lib/visualizacion-config';
 import { ajustarGavetasFe } from '../src/lib/gavetas';
+import { LARGO_FONDO_TANDEM_BMW, LARGO_LATERAL_FE } from '../src/lib/gavetas';
 import { contornoLateral } from '../src/lib/visualizacion-contorno';
 import catalogo from './fixtures/catalogo-pc-bmw-bomh.json';
 import { ajustarPiezasSinFondo } from '../src/lib/muebles';
 
 const bases=['PC','PC-MO','BMW-1','BMW-1-FE','BOMH-1','BOMH-1-FE'];
 const cerca=(a:number,b:number)=>assert.ok(Math.abs(a-b)<0.001,`${a} ≠ ${b}`);
-function calcular(pref:string, espesor=15, puerta=36, unidad:'in'|'mm'|'cm'='in', prof=24) {
+function calcular(pref:string, espesor=15, puerta=36, unidad:'in'|'mm'|'cm'='in', prof=24, extraOverrides: Record<string, number> = {}) {
   const tipo=catalogo.tipos.find(t=>t.pref===pref)!;
   assert.ok(tipo,pref);
   const originales=catalogo.piezas.filter(p=>p.tipo_mueble_id===tipo.id) as unknown as Pieza[];
@@ -25,8 +26,8 @@ function calcular(pref:string, espesor=15, puerta=36, unidad:'in'|'mm'|'cm'='in'
   const torre=pref.startsWith('PC');
   const calc:CalcInput={
     dims:{L:toInches(30*factor,unidad),A:toInches((torre?96:30)*factor,unidad),P:toInches(prof*factor,unidad)}, piezas,
-    reglas:catalogo.reglas.filter(r=>r.tipo_mueble_id==null||r.tipo_mueble_id===tipo.id) as Regla[],
-    overrides:{zocalo:4,PUERTA_SUP:toInches(puerta*factor,unidad),MO:18,horno_largo:24,horno_alto:15},
+    reglas:normalizarReglasFabricacion(catalogo.reglas.filter(r=>r.tipo_mueble_id==null||r.tipo_mueble_id===tipo.id) as Regla[], pref),
+    overrides:{zocalo:4,PUERTA_SUP:toInches(puerta*factor,unidad),MO:18,horno_largo:24,horno_alto:15,...extraOverrides},
     preset:{caja:'C',refuerzo:'R',frente:'F',fondo:'B',gaveta:'C'},
     tablerosByCode:{C:{codigo:'C',espesor_mm:espesor,precio_m2:10},R:{codigo:'R',espesor_mm:espesor,precio_m2:10},F:{codigo:'F',espesor_mm:18,precio_m2:20},B:{codigo:'B',espesor_mm:6,precio_m2:5}},
     cantosByCalibre:new Proxy({}, {get:(_,key)=>({calibre:String(key),precio:1})}),herrajesByCode:{},consumiblesBySelector:{},etiquetasUnd:0,usaCarton:false,margen:0,trm:1,desperdicio:0,
@@ -132,6 +133,49 @@ test('BMW/BOMH FE: cajas pequeñas 100/80 mm, profundidad DB-FE y fondo 8 mm men
   }
 });
 
+test('BMW-1 Tandem conserva el fondo por profundidad y BMW-1 FE sigue los tramos de riel DB-FE',()=>{
+  const piezas=catalogo.piezas.filter(p=>p.tipo_mueble_id===catalogo.tipos.find(t=>t.pref==='BMW-1')!.id) as unknown as Pieza[];
+  const tandem=ajustarGavetasFe(piezas,'BMW-1',{caja:'C'}).find(p=>p.nombre==='base_gaveta')!;
+  assert.equal(tandem.formula_largo,LARGO_FONDO_TANDEM_BMW);
+  assert.equal(tandem.visualizacion?.intercambiar,true);
+  const fePiezas=catalogo.piezas.filter(p=>p.tipo_mueble_id===catalogo.tipos.find(t=>t.pref==='BMW-1-FE')!.id) as unknown as Pieza[];
+  const fe=ajustarGavetasFe(fePiezas,'BMW-1-FE',{caja:'C'});
+  assert.ok(fe.filter(p=>p.nombre.startsWith('lateral_gaveta')).every(p=>p.formula_largo===LARGO_LATERAL_FE));
+  assert.ok(fe.find(p=>p.nombre==='fondo_gaveta')!.formula_largo!.includes('500'));
+});
+
+test('frentes BMW-1 usan el largo exterior menos 3,2 mm en todas las variantes',()=>{
+  for(const pref of ['BMW-1','BMW-1-FE','BMW-1-FE-SF','BMW-1-FE-SM','BMW-1-FE-SM-SF','BMW-1-FE-SMG','BMW-1-SM','BMW-1-SMG']) {
+    const tipo=catalogo.tipos.find(t=>t.pref===pref);
+    if(!tipo) continue;
+    const originales=catalogo.piezas.filter(p=>p.tipo_mueble_id===tipo.id) as unknown as Pieza[];
+    const ajustadas=normalizarPlantillasFabricacion(originales,pref);
+    assert.equal(ajustadas.find(p=>p.nombre==='frente')?.formula_largo,'L-RV',pref);
+    assert.equal(ajustadas.find(p=>p.nombre==='frente_gaveta')?.formula_largo,'L-RV',pref);
+  }
+});
+
+test('BMW-1 separa los frentes 30 mm y el superior arranca en la cara inferior del fijo',()=>{
+  for(const pref of ['BMW-1','BMW-1-FE','BMW-1-FE-SF','BMW-1-FE-SM','BMW-1-FE-SM-SF','BMW-1-FE-SMG','BMW-1-SM','BMW-1-SMG']) {
+    const tipo=catalogo.tipos.find(t=>t.pref===pref);
+    if(!tipo) continue;
+    const {scene,result}=calcular(pref,18,36,'in',24,{MW:18});
+    const gaveta=scene.paneles.find(p=>p.nombre==='frente_gaveta')!;
+    const superior=scene.paneles.find(p=>p.nombre==='frente')!;
+    const fijo=scene.paneles.find(p=>p.nombre==='entrepano_fijo')!;
+    assert.ok(gaveta && superior && fijo,`${pref}: faltan piezas de fachada`);
+    cerca(gaveta.x,1.6); cerca(superior.x,1.6);
+    cerca(gaveta.w,scene.modulos[0].largo-3.2);
+    cerca(superior.w,scene.modulos[0].largo-3.2);
+    assert.ok(gaveta.y<0 && superior.y<0,`${pref}: los frentes deben quedar por fuera del casco`);
+    cerca(gaveta.z,3.2);
+    cerca(fijo.z,gaveta.z+gaveta.h+30);
+    cerca(superior.z,fijo.z);
+    cerca(superior.z+superior.h,scene.modulos[0].alto-3.2);
+    cerca(result.vars.fijo_inferior_z*25.4,fijo.z);
+  }
+});
+
 test('PC SM/SMG: 30 mm entre puertas, fijo a 25/21 mm y regla superior a 36 pulgadas',()=>{
   for(const espesor of [15,18]) for(const suf of ['SM','SMG']) {
     const {scene}=calcular(`PC-${suf}`,espesor);
@@ -187,6 +231,37 @@ test('BMW/BOMH: frente 30 mm debajo del fijo; SMG mecanizado exacto bajo el fijo
       assert.equal(p.recortes?.length,1);
       const r=p.recortes![0]; cerca(r.profundidad,27); cerca(r.alto,73);
       cerca(p.z+r.z!+r.alto,fijoZ);
+    }
+  }
+});
+
+test('BMW-1 gola SM y mecanizado SMG siguen la cara inferior real del fijo',()=>{
+  for (const pref of ['BMW-1-SM','BMW-1-FE-SM','BMW-1-FE-SM-SF']) {
+    if (!catalogo.tipos.some(t=>t.pref===pref)) continue;
+    const {scene,result}=calcular(pref,15,36,'in',24,{MW:18});
+    const fijo=scene.paneles.find(p=>p.nombre==='entrepano_fijo')!;
+    const fi=fijo.z;
+    cerca(fi,result.vars.fijo_inferior_z*25.4);
+    const ref=scene.paneles.find(p=>p.nombre==='refuerzo_delantero_gola')!;
+    const gola=scene.paneles.find(p=>p.nombre==='gola_madera')!;
+    cerca(ref.z+ref.h,fi);
+    cerca(gola.z+gola.h,ref.z);
+  }
+  for (const pref of ['BMW-1-SMG','BMW-1-FE-SMG']) {
+    const {scene,result}=calcular(pref,15,36,'in',24,{MW:18});
+    const fijo=scene.paneles.find(p=>p.nombre==='entrepano_fijo')!;
+    const fi=fijo.z;
+    cerca(fi,result.vars.fijo_inferior_z*25.4);
+    const frente=scene.paneles.find(p=>p.nombre==='frente_gaveta')!;
+    cerca(fi-frente.z-frente.h,30);
+    const laterales=scene.paneles.filter(p=>p.funcion==='lateral');
+    assert.ok(laterales.length>=2);
+    for (const lateral of laterales) {
+      const r=lateral.recortes?.[0];
+      assert.ok(r,pref+': falta mecanizado');
+      cerca(r.profundidad,27); cerca(r.alto,73);
+      cerca(lateral.z+r.z!+r.alto,fi);
+      assert.ok(lateral.z+r.z!+r.alto<=fi+0.001,`${pref}: el mecanizado no puede quedar sobre el fijo`);
     }
   }
 });
@@ -252,4 +327,40 @@ test('BBLFD sin fondo conserva Door y mano, añadiendo solo SF al código',()=>{
     assert.equal(codigoComercial({...input,pref:base+'-SF',conFondo:false}),con+'-SF');
     assert.equal(usaPuertaParametrica(base+'-SF'),true);
   }
+});
+
+test('BMW-1 ajusta el fondo hasta la cara superior variable del entrepaño fijo',()=>{
+  const variantes = bases.filter(b=>b.startsWith('B')).flatMap(b=>[b, `${b}-SM`, `${b}-SMG`]);
+  for (const pref of variantes) {
+    const esBmw = pref.startsWith('BMW-1');
+    assert.equal(usaAltoMicroondas(pref), esBmw);
+    assert.equal(usaAltoMicroondas(`${pref}-SF`), esBmw);
+    for (const [valor, unidad] of [[15, 'in'], [40, 'cm'], [400, 'mm']] as const) {
+      const mwIn = toInches(valor, unidad);
+      const mwMm = mwIn * 25.4;
+      const { result, scene } = calcular(pref, 15, 36, unidad, 24, { MW: mwIn });
+      assert.equal(scene.avisos.filter(a=>/inválid|no finita/.test(a)).length, 0, `${pref}: ${scene.avisos.join('; ')}`);
+
+      const basePieza = result.piezas.find(p=>p.pieza==='base')!;
+      const fijoPieza = result.piezas.find(p=>p.pieza==='entrepano_fijo')!;
+      cerca(fijoPieza.largoIn * 25.4, basePieza.largoIn * 25.4);
+      cerca(fijoPieza.anchoIn * 25.4, basePieza.anchoIn * 25.4);
+
+      const ref = scene.paneles.find(p=>p.nombre==='refuerzo_delantero')!;
+      const fijo = scene.paneles.find(p=>p.nombre==='entrepano_fijo')!;
+      const base = scene.paneles.find(p=>p.nombre==='base')!;
+      const fondo = scene.paneles.find(p=>p.nombre==='fondo')!;
+      cerca(fijo.y, 0);
+      if (esBmw) cerca(ref.z - (fijo.z + fijo.h), mwMm);
+
+      const fondoPieza = result.piezas.find(p=>p.pieza==='fondo')!;
+      if (esBmw) cerca(fondoPieza.largoIn * 25.4, fijo.z + fijo.h - base.z);
+      cerca(fondo.z, base.z);
+      cerca(fondo.z + fondo.h, fijo.z + fijo.h);
+      assert.ok(fondo.y > 0, `${pref}: el fondo debe ir atrás (y=${fondo.y})`);
+    }
+  }
+  assert.equal(usaAltoMicroondas('W'), false);
+  assert.equal(usaAltoMicroondas('B'), false);
+  for (const pref of variantes.filter(p => p.startsWith('BOMH-1'))) assert.equal(usaAltoMicroondas(pref), false);
 });

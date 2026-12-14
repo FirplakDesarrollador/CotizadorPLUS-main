@@ -3456,3 +3456,55 @@ Se actualizó y verificó en Supabase el nombre público de BFD como Mbl Inf pue
 ## [2026-12-01] update | Etiqueta de BMW-1-FE-SF
 
 Se actualizó y verificó en Supabase el nombre público Mbl Inf para microondas con 1 gaveta Riel FE (sin fondo).
+
+## [2026-12-11] update | Alto MW en BMW-1/BOMH-1 y botón Listado en cotizaciones
+
+- **BMW-1 y BOMH-1 (`Alto MW`, entrepaño fijo adelante, fondo inferior):** Todas las variantes de `BMW-1` y `BOMH-1` (`base`, `-FE`, `-SM`, `-SMG`, `-SF`, `-FE-SM`, `-FE-SMG`, `-FE-SF`, `-FE-SM-SF`) solicitan `Alto MW` en la unidad elegida para el mueble tanto en `AddLineForm.tsx` como en el Simulador (`CotizadorForm.tsx` / `simuladorStore.ts`), guardado en pulgadas exactas en `overrides.MW`. El `entrepano_fijo` toma las medidas exactas de la `base` (`ajustarEntrepanos`) y queda al frente detrás de los frentes (`y = 0`), a una distancia libre exacta `Alto MW` por debajo del `refuerzo_delantero` (`TR` en `BMW-1*` horizontal XY; `80 mm` en `BOMH-1*` vertical XZ). Cuando `MW > 0`, el `fondo` va desde la cara inferior de la base (`z = 0`) hasta la cara superior del `entrepano_fijo` y se visualiza atrás (`y = baseDepth ?? P - d`). Se aseguró `MW = 0` por defecto en `engine.ts` y `group-engine.ts` para conservar cotizaciones históricas y evitar `ReferenceError`.
+- **Listado detallado en cotizaciones:** Se consolidó `ListadoCotizacion.tsx` antes de `VersionesCotizacion` en `CotizacionDetalleClient.tsx`, mostrando tablas separadas por sección (`Cocina`, `Closet`, `Baño`, etc.) en el orden del proyecto con módulo, descripción (`descripcionConNotas`), medidas (`L × A × P`) y cantidad, excluyendo herrajes/materiales sueltos.
+- Verificado con `tests/pc-bmw-bomh-gola.test.ts` y `tests/listado-cotizacion.test.ts`. Ver [bmw_1_hoja_real.md](wiki/bmw_1_hoja_real.md) y [listado_cotizacion.md](wiki/listado_cotizacion.md).
+
+## [2026-12-11] update | BMW-1 din?mico, BOMH-1 sin Alto MW y PDF del listado
+
+- El selector `Alto MW` aplica solo a variantes BMW-1; BOMH-1 conserva las medidas param?tricas largo/alto de horno.
+- La migraci?n `0280_bmw_dinamico_bomh_sin_alto_mw.sql` ajusta los frentes BMW-1 al espacio disponible, manteniendo holguras y montajes.
+- El bot?n del modal abre `/cotizaciones/[id]/listado`, p?gina imprimible con la informaci?n y columnas actuales del listado, desde la que se puede guardar como PDF.
+
+## [2026-12-11] update | Correcci?n geometr?a BMW-1 y compatibilidad del listado
+
+- La normalizaci?n de fabricaci?n aplica los frentes din?micos BMW-1 tanto en tipolog?as base como en variantes con gola; la ubicaci?n del frente superior usa `FI` en mm, variable disponible en la escena.
+- La prop `cotizacionId` del componente Listado es opcional para conservar compatibilidad de render/tests aislados. El control describe correctamente que abre una p?gina imprimible desde la que se guarda como PDF.
+
+## [2026-12-11] update | Correcci?n del error fijo_inferior_z al calcular BMW-1
+
+- Las f?rmulas de corte BMW-1 ya no referencian `fijo_inferior_z`, variable que no existe en el contexto de piezas del motor. Usan directamente la cota derivada de la regla BMW-1 y conservan `FI` solo para el posicionamiento de la escena.
+
+## [2026-12-11] update | Frente unido y gaveta BMW-1 por profundidad
+
+- El entrepa?o fijo se alinea con la junta entre `frente_gaveta` y frente superior, con 3,2 mm entre frentes y 3,2 mm de luz en la parte superior.
+- La gaveta Tandem conserva fondo 492 mm a 24 pulgadas y 441 mm a 21, con interpolaci?n lineal; BMW-1-FE sigue tramos de riel DB-FE y descuenta 8 mm al fondo.
+- Un vano de gaveta mayor a 190 mm usa trasero de 183 mm y un par de barras estabilizadoras; los traseros bajos no activan barras.
+
+
+
+## [2026-12-11] update | PDF listado y correcciones de BMW-1
+
+- La p?gina imprimible usa PrintButton cliente; el Server Component ya no pasa un handler y next build verifica la ruta del listado.
+- Los frentes BMW-1 y variantes usan ancho exterior completo L desde x=0. La base_gaveta Tandem queda orientada en XY y mide 441 mm a 21 pulgadas y 492 mm a 24, con interpolaci?n lineal. BMW-1-FE sigue tramos DB-FE para el fondo y resta 8 mm al riel.
+- Se agregan defaults de cotas para c?lculos hist?ricos sin esos overrides. Build, TypeScript y git diff --check pasan. La prueba enfocada no inicia por ENOMEM de uv_os_get_passwd en Node 25.
+- La migraci?n 0281 fue retirada tras detectar corrupci?n durante su edici?n; 0282 contiene los ajustes exteriores/profundidad y est? pendiente de aplicaci?n. La API de Supabase no respondi?; no se reporta escritura remota.
+## [2026-12-11] update | Frentes exteriores BMW-1 y junta sobre fijo
+
+En las ocho tipolog�as BMW-1 (base, FE, SF, SM y SMG, incluidas sus combinaciones) los frentes usan ancho exterior `L`, empiezan en `x=0` y se representan fuera del casco (`y=-EP`). La gaveta deja 3,2 mm desde la base; el entrepa�o fijo se centra respecto a la junta y separa ambas fachadas por 3,2 mm. El frente superior conserva la luz superior de 3,2 mm. Persistencia en `0283_bmw1_frentes_exteriores_junta_centrada.sql`.
+
+## [2026-12-11] update | Geometr�a BMW-1 bajo entrepa�o fijo
+
+El fondo ahora sigue la cara superior del entrepa�o fijo; el par de refuerzo vertical y gola horizontal SM queda debajo de la cara inferior, y FI sigue el fijo al variar MW. Se mantienen 30 mm entre frentes y el mecanizado SMG termina debajo del fijo.
+## [2026-12-14] update | Montaje BMW-1 bajo entrepa�o fijo
+
+Las variantes BMW-1 mantienen el fondo hasta la cara superior del entrepa�o fijo. SM coloca el refuerzo y la gola de madera consecutivamente bajo su cara inferior; SMG limita el mecanizado 27 x 73 mm a BMW-1-SMG y BMW-1-FE-SMG, alineando su borde superior bajo el fijo y conservando 30 mm entre frentes. Se a�ade regresi�n de estas cotas.
+## [2026-12-14] update | Frentes y vista BMW-1-FE-SM
+
+Los frentes FE-SM se calculan desde la base y las cotas del fijo: el frente inferior termina 30 mm bajo la cara inferior del entrepa�o y el superior inicia 30 mm sobre ella y llega al borde superior del m�dulo. La visualizaci�n permite separar ilustrativamente ambas piezas en las vistas lateral y superior manteniendo su orientaci�n.
+## [2026-12-14] update | BMW-1: ancho L-3,2 mm y 30 mm reales entre frentes
+
+Los frentes de BMW-1, BMW-1-SMG y sus variantes FE/SM/SF usan `formula_largo = L-RV` (L-3,2 mm), se centran con 1,6 mm por lado y se montan en `y = -EP` sin intercambiar ejes. `frente_gaveta` va de 3,2 mm sobre la base a 30 mm bajo la cara inferior del fijo; el frente superior arranca en esa cara inferior y termina 3,2 mm bajo el borde superior. `entrepano_fijo` se visualiza en `z = FI`. El mecanizado SMG 27x73 mm y el par refuerzo/gola SM quedan siempre bajo el fijo real. `normalizarReglasFabricacion` normaliza las reglas en runtime y la migracion 0285 persiste formulas y orientacion.
