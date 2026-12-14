@@ -24,7 +24,7 @@ export function ajustarGavetasFe(piezas: readonly Pieza[], pref: string, preset:
       ...p, formula_ancho: `((224.93/25.4-TR/2-30/25.4)>190/25.4 ? 183/25.4 : ${feBmwBomh ? '80' : '68'}/25.4)`, resta_ancho: 0,
       formula_largo: 'L-2*TC-26/25.4-2*TC',
     };
-    if (feBmwBomh && /^lateral_gaveta(?:_|$)/.test(p.nombre)) p = { ...p, formula_largo: LARGO_LATERAL_FE };
+    if ((herrajesFijosDbFe(pref) || feBmwBomh) && /^lateral_gaveta(?:_|$)/.test(p.nombre)) p = { ...p, formula_largo: LARGO_LATERAL_FE };
     if (/^(trasero_gaveta|contraparche)(_|$)/.test(p.nombre) && (!feBmwBomh || pref.startsWith('BOMH'))) p = { ...p, formula_largo: `L-2*TC-26/25.4-2*${espesorLateral}` };
     if (tandemBmw && p.nombre === 'base_gaveta') p = {
       ...p, formula_largo: LARGO_FONDO_TANDEM_BMW, resta_largo: 0,
@@ -32,7 +32,7 @@ export function ajustarGavetasFe(piezas: readonly Pieza[], pref: string, preset:
       // el ancho del mueble ocupa X y el largo de riel ocupa Y.
       visualizacion: { ...p.visualizacion, plano: 'XY', intercambiar: true },
     };
-    if (feBmwBomh && (p.nombre === 'fondo_gaveta' || p.nombre === 'base_gaveta')) p = { ...p, formula_largo: `(${LARGO_LATERAL_FE})-8/25.4` };
+    if ((herrajesFijosDbFe(pref) || feBmwBomh) && (p.nombre === 'fondo_gaveta' || p.nombre === 'base_gaveta')) p = { ...p, formula_largo: `(${LARGO_LATERAL_FE})-8/25.4` };
     if (feBmwBomh && /^lateral_gaveta(?:_|$)/.test(p.nombre)) p = {
       ...p, formula_ancho: '100/25.4', resta_largo: 0, resta_ancho: 0,
       visualizacion: { ...p.visualizacion, plano: 'YZ', intercambiar: true },
