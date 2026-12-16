@@ -327,7 +327,9 @@
         "tests/secuencia.test.ts",
         "tests/secuencia-corte.test.ts",
         "tests/seccionadoras.test.ts",
-        "tests/fases-refilado.test.ts"
+        "tests/fases-refilado.test.ts",
+        "tests/programas-corte.test.ts",
+        "tests/optimizador-correcciones.test.ts"
       ],
       "tests": [
         "tests/config.test.ts",
@@ -353,7 +355,9 @@
         "tests/secuencia.test.ts",
         "tests/secuencia-corte.test.ts",
         "tests/seccionadoras.test.ts",
-        "tests/fases-refilado.test.ts"
+        "tests/fases-refilado.test.ts",
+        "tests/programas-corte.test.ts",
+        "tests/optimizador-correcciones.test.ts"
       ]
     },
     {

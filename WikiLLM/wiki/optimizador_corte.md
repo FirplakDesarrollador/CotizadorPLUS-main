@@ -570,3 +570,28 @@ sin calcular. El resultado puede variar con el plan de corte.
 
 Los consumibles se suman por tipo con las cantidades de línea y las
 repeticiones de área. Tienen una tabla propia junto a las de cantos y herrajes.
+
+## Correcciones de la revisión completa (2026-12-16)
+**Donde contradiga a una sección anterior, vale esta.** Regresiones en `tests/optimizador-correcciones.test.ts`.
+
+- **Ritmo diario**: casi todos los muebles sueltos tienen `grupo_id` propio, y se trataban como grupo
+  indivisible (hubo días de 2.028 piezas con ritmo 500). Un módulo que es el único de su grupo se reparte por
+  unidades completas. Solo va junto si comparte grupo con otra línea o si una unidad trae fracciones de pieza.
+- **Días**: si los muebles no caben en los días de la división, se abre otro día. Solo pasa del ritmo lo que no
+  se puede partir, y el día lo avisa (`CorteDia.alertas`).
+- **Un solo plan de días**: antes de optimizar, la tabla es una estimación (`planDiarioDeCorte`). Después sale
+  del plan (`planDiarioDesdePlan`): pantalla, Excel guardado y programas muestran los mismos días.
+- **Medidas a 0,1 mm**: 0,1 mm de diferencia es otra medida. Antes compartían tira y la siguiente quedaba encimada.
+- **Fases estrictas**: una pieza más angosta que su columna solo se apila con 4 fases. Frente a los proyectos de
+  referencia no cuesta láminas (30 y 175).
+- **Mínimo teórico**: `laminasMinimasPorArea` amplía la lámina útil en una sierra por eje. "Óptimo" se declara
+  solo si se alcanza esa cota de área, no el acomodo de todo junto.
+- **Criterios**: el orden de prioridad y "sobrante en la última lámina" sí gobiernan `mejorQue`.
+- **Tiempo**: la búsqueda del reparto usa `repartoTiempoMs`; los acomodos definitivos, el doble (mínimo 10 s)
+  repartido entre días y materiales. Medido: 12 cotizaciones reales, de 1.611 a 167.344 piezas, en 8–16 s.
+- **Sobrante mínimo 0 × 0** = sin definir: se usa 1000 × 500.
+- **Pila sin configurar** (`pilaEfectiva`): se estima sin pasar de una altura de paquete ya aprobada, con aviso.
+- **Piezas sin medida**: se informan con las que no caben; antes desaparecían sin aviso.
+- La tolerancia del ritmo y los días extra ya se editan en pantalla.
+
+Respetar el ritmo cuesta algo de tablero: con Holz-Her, hasta 4,3 % más según el proyecto (2,1 % sumando siete).

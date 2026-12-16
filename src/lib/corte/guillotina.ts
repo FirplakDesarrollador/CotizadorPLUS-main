@@ -12,8 +12,8 @@
 // No busca el óptimo matemático —es inviable— sino un acomodo bueno: prueba
 // varias heurísticas de ordenación y se queda con la mejor según el criterio de
 // planta. Siempre se informa el mínimo teórico para saber a qué distancia quedó.
-import { refilosFases, refilosLamina, type ConfigOptimizador, type FormatoLamina } from './config';
-import { areaConSierra, medidaParaCorte, type MedidaCorte } from './medida-corte';
+import { minimosSobrante, refilosFases, refilosLamina, type ConfigOptimizador, type FormatoLamina } from './config';
+import { laminasMinimasPorArea, medidaParaCorte, type MedidaCorte } from './medida-corte';
 
 export type PiezaCorte = {
   /** Identifica la fila de la lista de corte de la que sale. */
@@ -123,7 +123,9 @@ type Lamina = { franjas: Franja[]; usado: number; yLibre: number; transpuesta: b
 
 const M2 = (mm2: number) => Math.round(mm2 / 1e4) / 100;
 const pct = (n: number) => Math.round(n * 1000) / 1000;
-const casi = (a: number, b: number) => Math.abs(a - b) < 0.1;
+// Las medidas van a décima de mm: 0,1 de diferencia ya es otra medida. Con una tolerancia
+// más ancha dos piezas distintas compartían tira y la siguiente quedaba encima.
+const casi = (a: number, b: number) => Math.abs(a - b) < 0.05;
 
 /**
  * Acomoda las piezas de un material en láminas de un formato.
@@ -135,6 +137,8 @@ export function optimizarMaterial(
   piezas: readonly PiezaCorte[],
   formato: FormatoLamina,
   cfg: ConfigOptimizador,
+  /** Tope total de tiempo en ms. Siempre se entrega al menos un acomodo completo. */
+  presupuestoMs?: number,
 ): PlanMaterialCorte {
   // Zona útil: la lámina menos el refilado de cada lado. x corre a lo largo (izquierdo →
   // derecho) e y a lo ancho (superior → inferior), como en el esquema.
@@ -150,7 +154,12 @@ export function optimizarMaterial(
   const noCaben: PlanMaterialCorte['noCaben'] = [];
   for (const p of piezas) {
     const cantidad = Math.round(p.cantidad);
-    if (!(cantidad > 0) || !(p.largoMm > 0) || !(p.anchoMm > 0)) continue;
+    if (!(cantidad > 0)) continue;
+    if (!(p.largoMm > 0) || !(p.anchoMm > 0)) {
+      // Un despiece con medida en cero es un error del mueble: se informa, no se pierde.
+      noCaben.push({ etiqueta: `${p.etiqueta} (sin medida)`, largoMm: p.largoMm, anchoMm: p.anchoMm, cantidad });
+      continue;
+    }
     const medida = medidaParaCorte(p, formato, R, p.girable);
     if (!medida) {
       noCaben.push({ etiqueta: p.etiqueta, largoMm: p.largoMm, anchoMm: p.anchoMm, cantidad });
@@ -192,10 +201,10 @@ export function optimizarMaterial(
   // Varias heurísticas; se queda la que use menos láminas y, a igualdad, la que
   // deje el hueco libre más grande (el criterio de planta: un solo sobrante útil).
   const caja = { X0: R.izquierdo, Y0: R.superior, X1, Y1 };
-  const laminasIdeal = Math.max(1, Math.ceil(
-    grupos.reduce((t, g) => t + g.cantidad * areaConSierra(g, formato, R, cfg.discoMm), 0) / (utilL * utilA),
-  ));
-  const { mejor, iteraciones } = buscarAcomodo(unidades, caja, cfg, laminasIdeal);
+  const laminasIdeal = Math.max(1, laminasMinimasPorArea(grupos, formato, R, cfg.discoMm));
+  const criterio = criterioDePlanta(cfg, areaPiezasMm2, areaLamina);
+  const { mejor, iteraciones } = buscarAcomodo(unidades, caja, cfg, laminasIdeal, criterio,
+    presupuestoMs == null ? Number.POSITIVE_INFINITY : Date.now() + Math.max(0, presupuestoMs));
   const laminas = mejor ?? [];
   if (!laminas.length) return vacio;
 
@@ -277,15 +286,19 @@ type FranjaNueva = 'baja' | 'alta' | 'mejor';
 const MOCHILA_MEJOR_MAX = 800;
 
 function buscarAcomodo(
-  unidades: Unidad[], caja: Caja, cfg: ConfigOptimizador, laminasIdeal: number,
+  unidades: Unidad[], caja: Caja, cfg: ConfigOptimizador, laminasIdeal: number, criterio: Criterio, finTotal: number,
 ): { mejor: Lamina[] | null; iteraciones: number } {
   let mejor: Lamina[] | null = null;
   let iteraciones = 0;
+  const mejorQue = criterio.mejorQue;
+  /** Con las láminas mandando, llegar al mínimo teórico termina la búsqueda. */
+  const basta = () => criterio.laminasMandan && (mejor as Lamina[] | null)!.length <= laminasIdeal;
 
   const probar = (us: Unidad[], comparar: (a: Unidad, b: Unidad) => number,
     modo: Modo, franjaNueva: FranjaNueva, orientacion: Orientacion, azar?: () => number) => {
     iteraciones++;
-    const intento = empacar(us, comparar, caja, cfg, modo, franjaNueva, orientacion, azar);
+    const intento = empacar(us, comparar, caja, cfg, modo, franjaNueva, orientacion, azar, undefined, mejor ? finTotal : undefined);
+    if (!intento) return;
     if (!mejor || mejorQue(intento, mejor)) mejor = intento;
   };
 
@@ -309,13 +322,13 @@ function buscarAcomodo(
     for (const orientacion of orientaciones) {
       for (const franjaNueva of variantes) {
         probar(unidades, ORDENES[0].comparar, 'mochila', franjaNueva, orientacion);
-        if (iteraciones >= topeHeuristicas || (mejor as Lamina[] | null)!.length <= laminasIdeal) break salir;
+        if (iteraciones >= topeHeuristicas || basta() || Date.now() > finTotal) break salir;
       }
     }
   // El resto de heurísticas fijas es más lento en proyectos grandes (cientos de ms
   // por corrida con miles de piezas): corren mientras quede presupuesto. Con pocas
   // piezas terminan todas y el resultado no depende de la máquina.
-  const finFijas = Date.now() + Math.max(300, cfg.tiempoMaxMs);
+  const finFijas = Math.min(finTotal, Date.now() + Math.max(300, cfg.tiempoMaxMs));
   for (const orden of ORDENES) {
     if (Date.now() > finFijas) break salir;
     for (const orientacion of orientaciones) {
@@ -323,7 +336,7 @@ function buscarAcomodo(
         for (const franjaNueva of ['baja', 'alta'] as const) {
           probar(unidades.map(orden.preparar), orden.comparar, modo, franjaNueva, orientacion);
           if (iteraciones >= topeHeuristicas || Date.now() > finFijas
-            || (mejor as Lamina[] | null)!.length <= laminasIdeal) break salir;
+            || basta()) break salir;
         }
       }
     }
@@ -333,27 +346,27 @@ function buscarAcomodo(
   // Corrección secuencial de valores (la idea de "sequential value correction" de
   // packingsolver): las medidas que terminan en la última lámina —las difíciles de
   // acomodar— suben de valor en la mochila y se meten antes en el siguiente intento.
-  if (mejor && (mejor as Lamina[]).length > laminasIdeal && unidades.length <= MOCHILA_MEJOR_MAX && cfg.iteraciones > 0) {
-    const finSvc = Date.now() + Math.max(400, cfg.tiempoMaxMs);
+  if (mejor && !basta() && unidades.length <= MOCHILA_MEJOR_MAX && cfg.iteraciones > 0) {
+    const finSvc = Math.min(finTotal, Date.now() + Math.max(400, cfg.tiempoMaxMs));
     for (const orientacion of orientaciones) {
       const pesos = new Map<number, number>();
       for (let r = 0; r < 40 && Date.now() < finSvc; r++) {
         iteraciones++;
-        const intento = empacar(unidades, ORDENES[0].comparar, caja, cfg, 'mochila', 'mejor', orientacion, undefined, pesos);
+        const intento = empacar(unidades, ORDENES[0].comparar, caja, cfg, 'mochila', 'mejor', orientacion, undefined, pesos)!;
         if (mejorQue(intento, mejor as Lamina[])) mejor = intento;
-        if ((mejor as Lamina[]).length <= laminasIdeal) break;
+        if (basta()) break;
         const ultima = intento[intento.length - 1];
         if (!ultima) break;
         for (const f of ultima.franjas) for (const c of f.items) pesos.set(c.grupo, (pesos.get(c.grupo) ?? 1) * 1.35);
       }
-      if ((mejor as Lamina[]).length <= laminasIdeal) break;
+      if (basta()) break;
     }
   }
 
   // Si ya se alcanzó el mínimo teórico no hay nada que buscar: no existe mejor.
   const tope = Math.max(0, Math.round(cfg.iteraciones));
-  const limite = Date.now() + Math.max(0, cfg.tiempoMaxMs);
-  if (!mejor || (mejor as Lamina[]).length <= laminasIdeal || tope === 0) return { mejor, iteraciones };
+  const limite = Math.min(finTotal, Date.now() + Math.max(0, cfg.tiempoMaxMs));
+  if (!mejor || basta() || tope === 0) return { mejor, iteraciones };
 
   // Semilla derivada del problema: determinista, pero distinta para cada material.
   const semilla = unidades.reduce((h, u) => (h * 31 + u.l * 7 + u.a * 13 + u.grupo) % 2147483647, unidades.length + 1);
@@ -386,12 +399,12 @@ function buscarAcomodo(
     const peso = new Map<Unidad, number>(us.map((u) => [u, clave(u) * (1 + (azar() - 0.5) * ruido)]));
     const comparar = (a: Unidad, b: Unidad) => (peso.get(b) ?? 0) - (peso.get(a) ?? 0);
 
-    const antes = (mejor as Lamina[]).length;
+    const antes: Lamina[] = mejor as Lamina[];
     const r = azar();
     probar(us, comparar, r < 0.5 ? 'mochila' : r < 0.75 ? 'global' : 'secuencial', azar() < 0.5 ? 'baja' : 'alta',
       orientaciones[Math.floor(azar() * orientaciones.length)], azar);
-    sinMejorar = (mejor as Lamina[]).length < antes ? 0 : sinMejorar + 1;
-    if ((mejor as Lamina[]).length <= laminasIdeal) break;
+    sinMejorar = (mejor as Lamina[]).length < antes.length ? 0 : sinMejorar + 1;
+    if (basta()) break;
   }
 
   return { mejor, iteraciones };
@@ -424,7 +437,9 @@ function empacar(
   orientacion: Orientacion,
   azar?: () => number,
   pesosGrupo?: Map<number, number>,
-): Lamina[] {
+  /** Pasada esta hora el intento se abandona (null): recorrer miles de láminas es lento. */
+  fin?: number,
+): Lamina[] | null {
   const transpuesta = orientacion === 'ancho';
   // En la lámina transpuesta el "largo" de trabajo es el ancho físico. La rotación
   // de una pieza no cambia al transponer, así que basta intercambiar sus ejes.
@@ -441,8 +456,12 @@ function empacar(
   // recorrer sus franjas (en proyectos grandes es lo que más tiempo ahorra).
   const areaUtil = (caja.X1 - caja.X0) * (caja.Y1 - caja.Y0);
 
+  let vueltas = 0;
+  const vencido = () => fin != null && (++vueltas & 63) === 0 && Date.now() > fin;
+
   if (modo === 'global') {
     for (const u of pendientes) {
+      if (vencido()) return null;
       let puesto = null;
       for (const lam of laminas) {
         if (lam.usado + u.l * u.a > areaUtil) continue;
@@ -464,6 +483,7 @@ function empacar(
     const lam = nueva();
     const quedan: Unidad[] = [];
     for (const u of restantes) {
+      if (vencido()) return null;
       if (!colocar(u, lam, caja, cfg, franjaNueva)) quedan.push(u);
     }
     // Si no entró nada no hay acomodo posible: se corta aquí en vez de ciclar.
@@ -478,11 +498,8 @@ function empacar(
  * Coloca una pieza en la lámina, en este orden de preferencia:
  *
  * 1. **Apilada en una columna existente** (3.er nivel): ocupa el hueco que queda
- *    encima de una pieza más baja que su franja, sin gastar largo de franja. Puede
- *    ser más angosta que la columna: el sobrante lateral sale con un recorte, igual
- *    que el de una pieza más baja que su franja (corte "no exacto" de los solvers
- *    de guillotina de 3 etapas). Pendiente de confirmar con planta junto con los
- *    niveles de la Holz-Her.
+ *    encima de una pieza más baja que su franja, sin gastar largo de franja. Solo con
+ *    4 fases puede ser más angosta que la columna: ese sobrante lateral es otro corte.
  * 2. **Columna nueva en una franja existente** (2.º nivel), la que menos alto deje sin usar.
  * 3. **Franja nueva** (1.er nivel).
  *
@@ -502,7 +519,7 @@ function colocar(
       const tope = franja.y + franja.alto;
       for (const col of franja.columnas) {
         for (const [l, a] of orientaciones) {
-          const anchoOk = l <= col.ancho + 0.01;
+          const anchoOk = entraEnColumna(l, col.ancho, cfg);
           if (!anchoOk || col.yLibre + a > tope + 0.01) continue;
           // Menor hueco que queda en la columna; a igualdad, la pieza más ancha.
           const resto = (tope - col.yLibre - a) * col.ancho + (col.ancho - l) * a;
@@ -554,6 +571,10 @@ function colocar(
   lam.yLibre = franja.y + a + k;
   return abrirColumna(u, lam, franja, l, a, k);
 }
+
+/** Con 3 fases la pieza apilada mide lo mismo que su columna; más angosta pide la 4.ª. */
+const entraEnColumna = (l: number, ancho: number, cfg: ConfigOptimizador) =>
+  (cfg.nivelesCorte >= 4 ? l <= ancho + 0.01 : casi(l, ancho));
 
 function abrirColumna(u: Unidad, lam: Lamina, franja: Franja, l: number, a: number, k: number): Colocacion {
   const col: Columna = { x: franja.x, ancho: l, yLibre: franja.y + a + k, idx: franja.columnas.length, items: [] };
@@ -639,6 +660,15 @@ function mochilaFranja(
       if (v > valor[w] + 1e-9) { valor[w] = v; marca[w] = 1; }
     }
   });
+  // El redondeo de las celdas descarta combinaciones que caben justas (dos piezas de media
+  // lámina). Las de una sola medida se cuentan exactas y se usan si llenan más.
+  let unica: { tipo: number; copias: number; valor: number } | null = null;
+  for (const o of opciones) {
+    const copias = Math.min(o.disponibles, Math.floor((capacidad + k) / (o.l + k) + 1e-6));
+    const v = copias * o.l * o.a * (o.peso ?? 1);
+    if (copias > 0 && v > (unica?.valor ?? valor[cap]) + 1e-6) unica = { tipo: o.tipo, copias, valor: v };
+  }
+  if (unica) return new Map([[unica.tipo, unica.copias]]);
   const usados = new Map<number, number>();
   let w = cap;
   for (let i = items.length - 1; i >= 0; i--) {
@@ -764,7 +794,7 @@ function empacarMochila(
               if (!t.unidades.length) continue;
               const ops: [number, number][] = t.girable && !casi(t.l, t.a) ? [[t.l, t.a], [t.a, t.l]] : [[t.l, t.a]];
               for (const [l, a] of ops) {
-                const anchoOk = l <= col.ancho + 0.01;
+                const anchoOk = entraEnColumna(l, col.ancho, cfg);
                 if (anchoOk && a <= libre + 0.01 && (!elegido || l * a > elegido.l * elegido.a)) elegido = { t, l, a };
               }
             }
@@ -788,18 +818,32 @@ function empacarMochila(
   return laminas;
 }
 
+type Criterio = { mejorQue: (a: Lamina[], b: Lamina[]) => boolean; laminasMandan: boolean };
+
 /**
- * Criterio de planta, en orden:
- * 1. Menos láminas.
- * 2. La última lámina lo más vacía posible: el sobrante queda en una sola pieza al final.
- * 3. Menos cortes (franjas + columnas): menos tiempo de seccionadora a igual material.
+ * Compara dos acomodos en el orden de prioridad de los parámetros de planta:
+ * - `desperdicio`: cumplir el desperdicio máximo (si los dos lo cumplen, empatan).
+ * - `laminas`: menos láminas.
+ * - `sobrante_ultima`: la última lámina lo más vacía posible. Se omite si está apagado.
+ * - `cortes`: menos franjas y columnas, es decir, menos tiempo de seccionadora.
  */
-function mejorQue(a: Lamina[], b: Lamina[]): boolean {
-  if (a.length !== b.length) return a.length < b.length;
-  const ua = usadoUltima(a);
-  const ub = usadoUltima(b);
-  if (Math.abs(ua - ub) > 1) return ua < ub;
-  return cortesAprox(a) < cortesAprox(b);
+function criterioDePlanta(cfg: ConfigOptimizador, areaPiezasMm2: number, areaLaminaMm2: number): Criterio {
+  const orden = cfg.criterio.filter((c) => c !== 'sobrante_ultima' || cfg.sobranteEnUltimaLamina !== false);
+  if (!orden.includes('laminas')) orden.push('laminas');
+  const pasa = (n: number) => (1 - areaPiezasMm2 / (n * areaLaminaMm2)) * 100 > cfg.desperdicioMaxPct;
+  const comparar: Record<(typeof orden)[number], (a: Lamina[], b: Lamina[]) => number> = {
+    desperdicio: (a, b) => (pasa(a.length) || pasa(b.length) ? a.length - b.length : 0),
+    laminas: (a, b) => a.length - b.length,
+    sobrante_ultima: (a, b) => { const d = usadoUltima(a) - usadoUltima(b); return Math.abs(d) > 1 ? d : 0; },
+    cortes: (a, b) => cortesAprox(a) - cortesAprox(b),
+  };
+  return {
+    laminasMandan: orden.find((c) => c !== 'desperdicio') === 'laminas',
+    mejorQue: (a, b) => {
+      for (const c of orden) { const d = comparar[c](a, b); if (d !== 0) return d < 0; }
+      return false;
+    },
+  };
 }
 
 const usadoUltima = (laminas: Lamina[]) => laminas[laminas.length - 1]?.usado ?? 0;
@@ -881,8 +925,7 @@ export function validarPatron(p: Patron, formato: FormatoLamina, cfg: ConfigOpti
 function sobrante(x: number, y: number, largoMm: number, anchoMm: number, cfg: ConfigOptimizador): Sobrante {
   const mayor = Math.max(largoMm, anchoMm);
   const menor = Math.min(largoMm, anchoMm);
-  const minMayor = Math.max(cfg.sobranteMinLargoMm, cfg.sobranteMinAnchoMm);
-  const minMenor = Math.min(cfg.sobranteMinLargoMm, cfg.sobranteMinAnchoMm);
+  const { mayor: minMayor, menor: minMenor } = minimosSobrante(cfg);
   return {
     x, y, largoMm: Math.round(largoMm * 10) / 10, anchoMm: Math.round(anchoMm * 10) / 10,
     reutilizable: mayor >= minMayor && menor >= minMenor,
@@ -937,9 +980,13 @@ export function esquemasDesdeLista(
   },
   cfg: ConfigOptimizador,
   texturaDe: (material: string) => string,
+  /** Tope de tiempo para todos los materiales juntos; lo que uno no gasta lo usan los demás. */
+  presupuestoMs?: number,
 ): { esquemas: EsquemaMaterial[]; sinFormato: string[] } {
   const esquemas: EsquemaMaterial[] = [];
   const sinFormato: string[] = [];
+  const fin = presupuestoMs == null ? null : Date.now() + presupuestoMs;
+  let pendientes = lista.materiales.filter((m) => m.formato).length;
 
   for (const m of lista.materiales) {
     if (!m.formato) { sinFormato.push(m.material); continue; }
@@ -958,7 +1005,7 @@ export function esquemasDesdeLista(
     esquemas.push({
       material: m.material, proveedor: m.proveedor, espesorMm: m.espesorMm,
       laminasPorPila: m.laminasPorPila, textura, girable,
-      plan: optimizarMaterial(piezas, m.formato, cfg),
+      plan: optimizarMaterial(piezas, m.formato, cfg, fin == null ? undefined : Math.max(0, fin - Date.now()) / Math.max(1, pendientes--)),
     });
   }
   return { esquemas, sinFormato };

@@ -3517,3 +3517,15 @@ El campo Máquina pasa a ser un selector de Huahua HP280, Holz-Her TECTRA 6120P 
 ## [2026-12-01] update | Fases y refilados editables por seccionadora
 
 Cada máquina guarda fases de corte (2 a su máximo), dirección del primer corte, refilado por lado y refilados de 2.ª y 3.ª fase. El motor, la secuencia de cortes, la lista y el Excel los usan. Ver [seccionadoras.md](wiki/seccionadoras.md).
+
+## [2026-12-16] update | Programas de corte para las seccionadoras
+
+El optimizador descarga un programa por material y por día para la seccionadora activa: PTX en las tres y, además, WinCut en la SCM. Pendiente de validar en máquina. Ver [programas_corte.md](wiki/programas_corte.md).
+
+## [2026-12-16] update | Selector de seccionadora al exportar programas
+
+El panel de programas permite elegir cualquiera de las tres máquinas. Reutiliza el acomodo si sus parámetros lo permiten (ajusta pila y formato) o pide optimizar para ella. Ver [programas_corte.md](wiki/programas_corte.md).
+
+## [2026-12-16] update | Corrección completa del optimizador y la exportación
+
+Ritmo diario respetado, un solo plan de días, esquemas siempre cortables, cota correcta, criterios activos, tiempo acotado y avisos de datos faltantes. Ver [optimizador_corte.md](wiki/optimizador_corte.md) y [programas_corte.md](wiki/programas_corte.md).

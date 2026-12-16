@@ -51,3 +51,17 @@ export function areaConSierra(pieza: Medida, formato: FormatoLamina, refilado: n
   const lado = (medida: number) => medida === largoUtil || medida === anchoUtil ? medida : medida + discoMm;
   return lado(pieza.largoMm) * lado(pieza.anchoMm);
 }
+
+/**
+ * Cota inferior de láminas por área. Cada pieza ocupa su medida más una sierra y la
+ * lámina útil se amplía en una sierra por eje, porque la última pieza de cada fila no la
+ * necesita: así dos piezas que caben justas cuentan como una lámina, no como dos.
+ */
+export function laminasMinimasPorArea(
+  piezas: readonly (Medida & { cantidad: number })[], formato: FormatoLamina, refilado: number | RefilosLamina, discoMm: number,
+): number {
+  const m = margenesRefilado(refilado);
+  const util = (formato.largoMm - m.largo + discoMm) * (formato.anchoMm - m.ancho + discoMm);
+  const area = piezas.reduce((s, p) => s + p.cantidad * (p.largoMm + discoMm) * (p.anchoMm + discoMm), 0);
+  return area > 0 && util > 0 ? Math.max(1, Math.ceil(area / util - 1e-9)) : 0;
+}

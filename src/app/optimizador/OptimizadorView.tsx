@@ -4,19 +4,20 @@ import Combobox from '@/components/Combobox';
 import Campo from '@/components/Campo';
 import type { CotizacionHeader } from '@/lib/cotizaciones';
 import {
-  CRITERIOS, cambiarMaquina, dimsDesdeCodigoFormato, normalizarConfig, normalizarFormato,
+  CONFIG_OPTIMIZADOR_DEFAULT, CRITERIOS, cambiarMaquina, dimsDesdeCodigoFormato, normalizarConfig, normalizarFormato,
   type ConfigOptimizador, type CriterioOptimizacion,
 } from '@/lib/corte/config';
 import {
   LADOS_REFILADO, MAQUINAS, MAQUINA_IDS, PRIMER_CORTE, esMaquinaId, laminasMaxPorPila, laminasRecomendadasPorPila,
-  type LadoRefilado, type PrimerCorte,
+  type LadoRefilado, type MaquinaId, type PrimerCorte,
 } from '@/lib/corte/maquinas';
 import { construirListaCorte, type TableroInfo } from '@/lib/corte/lista';
 import { ETIQUETA_GRUPO, GRUPOS_OPTIMIZADOR, resumenPorGrupo, type GrupoOptimizador } from '@/lib/corte/clasificacion';
 import { planDiarioDeCorte, type PlanDiario } from '@/lib/corte/plan-diario';
-import { planDeCorte, type PlanCorte } from '@/lib/corte/plan-corte';
+import { opcionesDePlan, planDeCorte, planDiarioDesdePlan, type PlanCorte } from '@/lib/corte/plan-corte';
 import type { PedidoPlan, RespuestaPlan } from './plan.worker';
 import EsquemasCorte from './EsquemasCorte';
+import ProgramasCorte from './ProgramasCorte';
 import { guardarConfigOptimizadorAction, proyectoDesdeCotizacionAction, guardarOptimizacionAction, listarOptimizacionesAction, obtenerOptimizacionAction, eliminarOptimizacionAction, contextoGuardadosAction, type ProyectoOptimizador } from './actions';
 import { normalizarSnapshot, prepararGuardado, compararParametros, fechaExacta, nombreArchivo, type SnapshotOptimizador, type ResumenGuardado } from './guardados';
 import { imagenesSnapshot } from './imagenes';
@@ -54,9 +55,6 @@ const th = 'px-2 py-1.5 text-left text-xs font-medium text-slate-500 border-b bo
 const td = 'px-2 py-1.5 text-sm text-slate-800 border-b border-slate-100';
 const tdNum = `${td} text-right tabular-nums`;
 
-// Qué se corta cada día: módulos y unidades, agrupados por tablero para cambiar de
-// material lo menos posible en la seccionadora. El día se reparte en cuanto deja de
-// caber una unidad más, así que ninguna jornada pasa del ritmo.
 type ModuloProyectoFila = {
   lineaId: string; codigo: string; cocina: string; cantidad: number; piezasPorModulo: number;
   grupo?: GrupoOptimizador; medidas?: string; cantidadLinea?: number; repeticionesArea?: number; firma?: string;
@@ -204,7 +202,9 @@ function ModulosProyecto({ modulos }: { modulos: ModuloProyectoFila[] }) {
   );
 }
 
-function PlanDias({ plan, totalLista }: { plan: PlanDiario; totalLista: number }) {
+// Qué se corta cada día: módulos y unidades. Antes de optimizar es una estimación rápida
+// por tablero; después son exactamente los días de los esquemas y de los programas.
+function PlanDias({ plan, totalLista, definitivo }: { plan: PlanDiario; totalLista: number; definitivo: boolean }) {
   // Con diez dias y varios modulos cada uno la tabla plana no se podia leer: cada
   // dia se pliega y solo se abre el que se quiere mirar.
   const [abiertos, setAbiertos] = useState<Set<number>>(new Set());
@@ -223,10 +223,12 @@ function PlanDias({ plan, totalLista }: { plan: PlanDiario; totalLista: number }
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-1">
-        <h3 className="text-sm font-semibold text-slate-800">Plan de corte por día</h3>
+        <h3 className="text-sm font-semibold text-slate-800">{definitivo ? 'Plan de corte por día' : 'Estimación de días (antes de optimizar)'}</h3>
         <p className="text-xs text-slate-500">
-          {fmt(plan.dias.length)} día(s) a {fmt(plan.ritmo)} piezas/día. Los módulos se agrupan por
-          tablero —primero el material con más volumen— y una línea se puede repartir por unidades completas entre jornadas.
+          {fmt(plan.dias.length)} día(s) a {fmt(plan.ritmo)} piezas/día.{' '}
+          {definitivo
+            ? 'Son los mismos días de los esquemas y de los programas de corte. Una línea se puede repartir por unidades completas entre jornadas.'
+            : 'Reparto rápido agrupado por tablero. Al optimizar se reemplaza por el reparto que menos tableros gasta.'}
         </p>
       </div>
 
@@ -318,6 +320,7 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
   const [cargando, setCargando] = useState(false);
   const [errorProyecto, setErrorProyecto] = useState<string | null>(null);
   const [texturaPorMaterial, setTexturaPorMaterial] = useState<Record<string, string>>({});
+  const [texturasConfirmadas, setTexturasConfirmadas] = useState<ReadonlySet<string>>(new Set());
   const [guardados, setGuardados] = useState<ResumenGuardado[]>([]);
   const [identidad, setIdentidad] = useState<{autorId:string;rol:string}|null>(null);
   const [nombreGuardado, setNombreGuardado] = useState('');
@@ -330,6 +333,12 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
   const [esquemas, setEsquemas] = useState<{ plan: PlanCorte; clave: string } | null>(null);
   const [optimizando, setOptimizando] = useState(false);
   const [segundos, setSegundos] = useState(0);
+  const [avance, setAvance] = useState('');
+  useEffect(() => {
+    if (!optimizando) return;
+    const reloj = setInterval(() => setSegundos((n) => n + 1), 1000);
+    return () => clearInterval(reloj);
+  }, [optimizando]);
   const [errorPlan, setErrorPlan] = useState<string | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const solicitudProyecto = useRef(0);
@@ -382,14 +391,25 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
     }
   }
 
-  const claveEsquemas = JSON.stringify([cotizacionId, normalizarConfig(cfg), texturaPorMaterial]);
+  const claveDeEsquemas = (c: ConfigOptimizador) => JSON.stringify([cotizacionId, normalizarConfig(c), texturaPorMaterial]);
+  const claveEsquemas = claveDeEsquemas(cfg);
   const esquemasAlDia = esquemas?.clave === claveEsquemas;
+  // Con esquemas al día manda su reparto: la tabla, el guardado y los programas muestran los mismos días.
+  const planDefinitivo = useMemo(
+    () => (esquemas && esquemasAlDia && esquemas.plan.dias.length ? planDiarioDesdePlan(esquemas.plan) : null), [esquemas, esquemasAlDia],
+  );
+  const planVisible = planDefinitivo ?? plan;
+  const cfgProgramas = useMemo(() => normalizarConfig(cfg), [cfg]);
+  const proyectoProgramas = useMemo(() => {
+    const cot = cotizaciones.find((c) => c.id === cotizacionId);
+    return { codigo: cargado?.cotizacionCodigo ?? cot?.codigo ?? '', nombre: cargado?.proyectoNombre ?? cot?.nombre ?? 'Sin nombre' };
+  }, [cargado, cotizaciones, cotizacionId]);
 
   async function refrescarGuardados(){setGuardados(await listarOptimizacionesAction());}
   async function guardarCorrida(){
     if(!esquemas||!esquemasAlDia||!proyecto||!lista||!plan)return;
     setOcupadoGuardado(true);setErrorGuardado('');setMensajeGuardado('');
-    try{const cot=cotizaciones.find(c=>c.id===cotizacionId);const snapshot=normalizarSnapshot({version:1,cotizacionId:cotizacionId||null,cotizacionCodigo:cot?.codigo??null,proyectoNombre:cargado?.proyectoNombre??cot?.nombre??'Sin nombre',cfg,texturaPorMaterial,tableros:cargado?.tableros??tableros,proyecto,lista,planDiario:plan,planCorte:esquemas.plan});const datos={nombre:nombreGuardado,snapshot,esquemasAlDia:true,clave:esquemas.clave};const envio=await prepararGuardado(datos);const r=await guardarOptimizacionAction(envio);await refrescarGuardados();setMensajeGuardado(`Optimización guardada el ${fechaExacta(r.created_at)} (America/Bogota) por ${r.autor_email}.`);}catch(e){setErrorGuardado(e instanceof Error?e.message:'No se pudo guardar.');}finally{setOcupadoGuardado(false);}
+    try{const cot=cotizaciones.find(c=>c.id===cotizacionId);const snapshot=normalizarSnapshot({version:1,cotizacionId:cotizacionId||null,cotizacionCodigo:cot?.codigo??null,proyectoNombre:cargado?.proyectoNombre??cot?.nombre??'Sin nombre',cfg,texturaPorMaterial,tableros:cargado?.tableros??tableros,proyecto,lista,planDiario:planVisible??plan,planCorte:esquemas.plan});const datos={nombre:nombreGuardado,snapshot,esquemasAlDia:true,clave:esquemas.clave};const envio=await prepararGuardado(datos);const r=await guardarOptimizacionAction(envio);await refrescarGuardados();setMensajeGuardado(`Optimización guardada el ${fechaExacta(r.created_at)} (America/Bogota) por ${r.autor_email}.`);}catch(e){setErrorGuardado(e instanceof Error?e.message:'No se pudo guardar.');}finally{setOcupadoGuardado(false);}
   }
   async function cargarGuardado(id:string){
     const solicitud = ++solicitudProyecto.current;
@@ -405,19 +425,20 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
 
   // El plan corre en un Web Worker: la búsqueda del reparto por días usa todo el
   // presupuesto `repartoTiempoMs` y en el hilo de la pantalla la congelaba.
-  function optimizarCorte() {
+  function optimizarCorte(maquina?: MaquinaId) {
     if (!proyecto) return;
-    const config = normalizarConfig(cfg);
-    const clave = claveEsquemas;
+    const config = maquina ? cambiarMaquina(cfg, maquina) : normalizarConfig(cfg);
+    if (maquina) setCfg(config);
+    const clave = claveDeEsquemas(config);
     setErrorPlan(null);
     setOptimizando(true);
     setSegundos(0);
-    const reloj = setInterval(() => setSegundos((n) => n + 1), 1000);
-    const terminar = () => { clearInterval(reloj); setOptimizando(false); workerRef.current?.terminate(); workerRef.current = null; };
+    setAvance('');
+    const terminar = () => { setOptimizando(false); workerRef.current?.terminate(); workerRef.current = null; };
 
     if (typeof Worker === 'undefined') {
       const plan = planDeCorte(proyecto.modulos, cargado?.tableros??tableros, config, (m) => texturaPorMaterial[m] ?? texturaDefault,
-        { tiempoMaxMs: config.repartoTiempoMs });
+        opcionesDePlan(config));
       setEsquemas({ plan, clave });
       terminar();
       return;
@@ -426,6 +447,7 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
     const worker = new Worker(new URL('./plan.worker.ts', import.meta.url), { type: 'module' });
     workerRef.current = worker;
     worker.onmessage = (e: MessageEvent<RespuestaPlan>) => {
+      if ('avance' in e.data) { setAvance(e.data.avance); return; }
       if (e.data.ok) setEsquemas({ plan: e.data.plan, clave });
       else setErrorPlan(e.data.error);
       terminar();
@@ -468,6 +490,15 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
   }));
   const discoFueraDeRango = cfg.discoMm < ficha.discoRangoMm[0] || cfg.discoMm > ficha.discoRangoMm[1];
   const texturaDefault = cfg.texturas[0]?.nombre ?? '';
+  const sinTextura = cfg.giraLamina && cfg.texturas[0]?.rotaVeta
+    ? (lista?.materiales ?? []).filter((m) => texturaPorMaterial[m.material] == null && !texturasConfirmadas.has(m.material)).map((m) => m.material) : [];
+  const pendientesProgramas = [
+    ...(proyecto?.errores.length
+      ? [`${proyecto.errores.length} módulo(s) no se pudieron calcular y sus piezas NO están en los programas: ${proyecto.errores.map((e) => `${e.codigo}${e.unidades ? ` ×${e.unidades}` : ''}`).join(', ')}.`] : []),
+    ...(sinTextura.length
+      ? [`Textura sin confirmar: se tomó "${texturaDefault}" y las piezas pueden salir giradas. Si alguno tiene veta, elígela en Resumen por material; si no, confírmala allí: ${sinTextura.join(', ')}.`] : []),
+  ];
+  const sinMinimoSobrante = !(cfg.sobranteMinLargoMm > 0) && !(cfg.sobranteMinAnchoMm > 0);
 
   return (
     <div className="space-y-5">
@@ -527,13 +558,13 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
                 </Campo>
               </div>
               <Kpi oscuro label="Días de corte"
-                valor={plan?.dias.length ? fmt(plan.dias.length) : '—'}
-                detalle={plan?.dias.length
-                  ? `${fmt(plan.ritmo)} piezas/día${plan.dias.length > plan.diasMinimos ? ` · mínimo teórico ${fmt(plan.diasMinimos)}` : ''}`
+                valor={planVisible?.dias.length ? fmt(planVisible.dias.length) : '—'}
+                detalle={planVisible?.dias.length
+                  ? `${planDefinitivo ? '' : 'estimado · '}${fmt(planVisible.ritmo)} piezas/día${planVisible.dias.length > planVisible.diasMinimos ? ` · mínimo teórico ${fmt(planVisible.diasMinimos)}` : ''}`
                   : 'Define las piezas por día'} />
             </div>
 
-            {plan && plan.dias.length > 0 && <PlanDias plan={plan} totalLista={lista.totalPiezas} />}
+            {planVisible && planVisible.dias.length > 0 && <PlanDias plan={planVisible} totalLista={lista.totalPiezas} definitivo={Boolean(planDefinitivo)} />}
 
             <ModulosProyecto modulos={proyecto.modulos} />
 
@@ -567,7 +598,13 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
                             <select value={textura} onChange={(e) => setTexturaPorMaterial((s) => ({ ...s, [m.material]: e.target.value }))} className="inp">
                               {cfg.texturas.map((t) => <option key={t.nombre} value={t.nombre}>{t.nombre}</option>)}
                             </select>
-                            <div className="text-[11px] text-slate-400 mt-0.5">{rota == null ? '' : rota ? 'Rota veta' : 'No rota veta'}</div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              {rota == null ? '' : rota ? 'Rota veta' : 'No rota veta'}
+                              {sinTextura.includes(m.material) && (
+                                <button type="button" onClick={() => setTexturasConfirmadas((s) => new Set(s).add(m.material))}
+                                  aria-label={`Confirmar textura de ${m.material}`} className="ml-2 text-amber-700 underline">Confirmar</button>
+                              )}
+                            </div>
                           </td>
                           <td className={tdNum}>{fmt(m.piezas)}</td>
                           <td className={tdNum}>{fmt(m.areaNetaM2, 2)}</td>
@@ -615,7 +652,7 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
               <span className="text-xs text-slate-400">
                 {esquemas && !esquemasAlDia
                   ? 'Cambiaron los parámetros: vuelve a optimizar para ver el acomodo actualizado.'
-                  : 'Acomodo por día con disco, refilado, veta y conteo de cortes.'}
+                  : optimizando ? avance : 'Acomodo por día con disco, refilado, veta y conteo de cortes.'}
               </span>
               {optimizando && (
                 <button type="button" onClick={cancelarOptimizacion}
@@ -623,10 +660,10 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
                   Cancelar
                 </button>
               )}
-              <button type="button" onClick={optimizarCorte} disabled={optimizando}
+              <button type="button" onClick={() => optimizarCorte()} disabled={optimizando}
                 className="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700 disabled:opacity-40">
                 {optimizando
-                  ? `Optimizando… ${segundos} s de ${Math.round(normalizarConfig(cfg).repartoTiempoMs / 1000)} s`
+                  ? `Optimizando… ${segundos} s`
                   : esquemas ? 'Volver a optimizar' : 'Optimizar corte'}
               </button>
             </div>
@@ -635,6 +672,8 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
             {esquemas && (
               <div className={esquemasAlDia ? undefined : 'opacity-60'}>
                 <h3 className="text-sm font-semibold text-slate-800 mb-2">Esquemas de corte por día</h3>
+                <ProgramasCorte plan={esquemas.plan} cfg={cfgProgramas} proyecto={proyectoProgramas} alDia={esquemasAlDia}
+                  optimizando={optimizando} onOptimizar={optimizarCorte} pendientes={pendientesProgramas} />
                 <EsquemasCorte plan={esquemas.plan} meta={cfg.desperdicioMaxPct} />
               </div>
             )}
@@ -681,7 +720,7 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
                   <option key={n} value={n}>{n === 2 ? '2 fases: tiras y piezas del mismo alto' : n === 3 ? '3 fases: con recorte de piezas' : `${n} fases: con corte de cabeza`}</option>
                 ))}
               </select>
-              {cfg.nivelesCorte > 3 && <p className="mt-0.5 text-[11px] text-amber-700">El acomodo usa hasta 3 fases; la 4.ª (corte de cabeza) aún no cambia el esquema.</p>}
+              {cfg.nivelesCorte > 3 && <p className="mt-0.5 text-[11px] text-amber-700">Permite apilar piezas más angostas que su columna. Úsalo solo si la máquina tiene cortes de cabeza.</p>}
             </Campo>
             <Campo label="Primer corte">
               <select aria-label="Primer corte" value={cfg.primerCorte ?? 'libre'} onChange={(e) => set('primerCorte', e.target.value as PrimerCorte)} className="inp">
@@ -713,7 +752,7 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
             </Campo>
             <p className="col-span-2 -mt-1 text-[11px] text-slate-400">Se recorta al inicio de cada tira (2.ª fase) y de cada columna (3.ª fase) para escuadrar el paquete antes de separar piezas. 0 = sin recorte.</p>
             <label className="flex items-center gap-2 text-sm text-slate-700 col-span-2">
-              <input type="checkbox" checked={cfg.refilarSoloZonaUsada} onChange={(e) => set('refilarSoloZonaUsada', e.target.checked)} /> Refilar solo los bordes de la zona usada (la zona libre no se refila)
+              <input type="checkbox" checked={cfg.refilarSoloZonaUsada} onChange={(e) => set('refilarSoloZonaUsada', e.target.checked)} /> Refilar solo los bordes de la zona usada (la zona libre no se refila; solo cambia el conteo de cortes)
             </label>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -742,6 +781,9 @@ export default function OptimizadorView({ configInicial, configGuardada, tablero
             <Campo label="Combinaciones a probar"><input type="number" min={0} step={100} value={cfg.iteraciones} onChange={(e) => set('iteraciones', Math.max(0, Math.round(num(e.target.value))))} className="inp" /></Campo>
             <Campo label="Tope por material (ms)"><input type="number" min={0} step={50} value={cfg.tiempoMaxMs} onChange={(e) => set('tiempoMaxMs', Math.max(0, Math.round(num(e.target.value))))} className="inp" /></Campo>
             <Campo label="Búsqueda del reparto por días (s)"><input type="number" min={0} max={900} step={5} value={Math.round(cfg.repartoTiempoMs / 1000)} onChange={(e) => set('repartoTiempoMs', Math.max(0, Math.round(num(e.target.value) * 1000)))} className="inp" /></Campo>
+            <Campo label="Tolerancia sobre el ritmo (%)"><input type="number" min={0} max={100} step={1} value={cfg.toleranciaRitmoPct} onChange={(e) => set('toleranciaRitmoPct', num(e.target.value))} className="inp" /></Campo>
+            <Campo label="Días extra permitidos"><input type="number" min={0} max={365} step={1} value={cfg.diasExtraPermitidos} onChange={(e) => set('diasExtraPermitidos', Math.max(0, Math.round(num(e.target.value))))} className="inp" /></Campo>
+            {sinMinimoSobrante && <p className="col-span-2 text-[11px] text-amber-700">Sin tamaño mínimo de sobrante: se usa {fmt(CONFIG_OPTIMIZADOR_DEFAULT.sobranteMinLargoMm)} × {fmt(CONFIG_OPTIMIZADOR_DEFAULT.sobranteMinAnchoMm)} mm para no contar tiras delgadas como retazos.</p>}
             <label className="flex items-center gap-2 text-sm text-slate-700 col-span-2">
               <input type="checkbox" checked={cfg.sobranteEnUltimaLamina} onChange={(e) => set('sobranteEnUltimaLamina', e.target.checked)} /> Si queda sobrante, dejarlo en la última lámina de cada material
             </label>

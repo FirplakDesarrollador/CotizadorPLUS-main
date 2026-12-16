@@ -71,6 +71,7 @@ function Dia({ dia, meta }: { dia: CorteDia; meta: number }) {
 
       {abierto && (
         <div className="space-y-3 p-3">
+          {dia.alertas?.map((a) => <p key={a} role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{a}</p>)}
           <ModulosDelDia dia={dia} />
           <MaterialesDelDia dia={dia} meta={meta} />
           <Materiales materiales={dia.materiales} sinFormato={dia.sinFormato} meta={meta} dia={dia.dia} />
@@ -259,7 +260,7 @@ function MaterialEsquema({ material, meta, dia }: { material: MaterialDia; meta:
 
       {plan.noCaben.length > 0 && (
         <p className="border-b border-slate-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          No caben en esta lámina ni girando, quedan fuera del plan:{' '}
+          No caben en esta lámina ni girando, o no tienen medida; quedan fuera del plan:{' '}
           {plan.noCaben.map((p) => `${p.etiqueta} ${fmt(p.largoMm, 1)}×${fmt(p.anchoMm, 1)} (${p.cantidad})`).join('; ')}
         </p>
       )}
@@ -366,8 +367,8 @@ function Resumen({ plan, meta }: { plan: PlanCorte; meta: number }) {
           probó {fmt(plan.proyectoCompleto.iteraciones)} más. Cada franja se llena con la combinación de
           piezas que más la ocupa (mochila), se prueban el primer corte a lo largo y a lo ancho, se apilan
           piezas encima de las más bajas y las medidas que quedan relegadas a la última lámina ganan
-          prioridad en el siguiente intento. Se conserva el acomodo con menos tableros y, a igualdad, el
-          que deja el sobrante en la última lámina. Un material que llega al mínimo teórico deja de
+          prioridad en el siguiente intento. Entre los acomodos manda el orden de criterios de los
+          parámetros de planta. Un material que llega al mínimo teórico deja de
           buscar: ningún acomodo puede usar menos láminas.
         </p>
 
