@@ -329,7 +329,9 @@
         "tests/secuencia.test.ts",
         "tests/secuencia-corte.test.ts",
         "tests/seccionadoras.test.ts",
-        "tests/fases-refilado.test.ts"
+        "tests/fases-refilado.test.ts",
+        "tests/programas-corte.test.ts",
+        "tests/optimizador-correcciones.test.ts"
       ],
       "tests": [
         "tests/config.test.ts",
@@ -355,7 +357,9 @@
         "tests/secuencia.test.ts",
         "tests/secuencia-corte.test.ts",
         "tests/seccionadoras.test.ts",
-        "tests/fases-refilado.test.ts"
+        "tests/fases-refilado.test.ts",
+        "tests/programas-corte.test.ts",
+        "tests/optimizador-correcciones.test.ts"
       ]
     },
     {
@@ -426,6 +430,7 @@
         "tests/herrajes-propuesta.test.ts",
         "tests/monedas-visibles.test.ts",
         "tests/numero-en-letras.test.ts",
+        "tests/resumen-cotizacion-pdf.test.ts",
         "tests/propuesta-cotizacion.test.ts",
         "tests/propuesta-ingles.test.ts",
         "tests/hdr-acciones-grupos.test.ts",
@@ -447,6 +452,7 @@
         "tests/herrajes-propuesta.test.ts",
         "tests/monedas-visibles.test.ts",
         "tests/numero-en-letras.test.ts",
+        "tests/resumen-cotizacion-pdf.test.ts",
         "tests/propuesta-cotizacion.test.ts",
         "tests/propuesta-ingles.test.ts",
         "tests/hdr-acciones-grupos.test.ts",

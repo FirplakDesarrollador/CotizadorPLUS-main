@@ -60,6 +60,8 @@ export type Reparto = {
 export type ResultadoReparto = {
   reparto: Reparto;
   tableros: number;
+  /** Tableros del reparto de partida, antes de buscar. */
+  tablerosInicial: number;
   costo: number;
   /** Sobre la capacidad del día; 0 en un reparto válido. */
   excesoCapacidad: number;
@@ -120,7 +122,8 @@ export function cotaInferior(entrada: EntradaReparto): { tableros: number; dias:
   // Todo junto en un solo día: la cota de área pura.
   const todo = new Int32Array(entrada.lineas.length);
   entrada.lineas.forEach((l, i) => { todo[i] = l.unidades; });
-  return { tableros: entrada.evaluarDia(todo).laminas, dias };
+  // El área es una cota de verdad; el acomodo de todo junto es solo un buen resultado.
+  return { tableros: entrada.cotaDia ? entrada.cotaDia(todo) : entrada.evaluarDia(todo).laminas, dias };
 }
 
 // ---------------------------------------------------------------------------
@@ -216,27 +219,57 @@ function costoDia(m: MetricasDia): number {
 }
 
 /**
- * Reparto codicioso inicial: llena cada día hasta el ritmo, en el orden dado.
- * Es el punto de partida de la búsqueda y también el que se usa para comparar.
+ * Reparto codicioso inicial: cada bloque va al primer día donde cabe. Un bloque que solo
+ * ya pasa del ritmo ocupa un día vacío. `cabe` = ningún otro bloque se pasó del ritmo.
  */
-function repartoInicial(bloques: Bloque[], dias: number, lineas: number, capacidad: number): Int32Array {
+function repartoInicial(
+  bloques: readonly Bloque[], dias: number, lineas: number, capacidad: number,
+): { matriz: Int32Array; cabe: boolean } {
   const matriz = new Int32Array(dias * lineas);
   const carga = new Float64Array(dias);
+  let cabe = true;
   for (const b of bloques) {
-    let destino = 0;
-    for (let d = 0; d < dias; d++) {
-      if (carga[d] + b.piezas <= capacidad + 1e-9) { destino = d; break; }
+    let destino = -1;
+    for (let d = 0; d < dias; d++) if (entraEnDia(carga[d], b.piezas, capacidad)) { destino = d; break; }
+    if (destino < 0) {
       // Si en ninguno cabe, va al menos cargado: mejor pasarse que perder el bloque.
-      if (d === dias - 1) {
-        let min = 0;
-        for (let k = 1; k < dias; k++) if (carga[k] < carga[min]) min = k;
-        destino = min;
-      }
+      cabe = false;
+      destino = 0;
+      for (let k = 1; k < dias; k++) if (carga[k] < carga[destino]) destino = k;
     }
     aplicar(matriz, lineas, destino, b, 1);
     carga[destino] += b.piezas;
   }
-  return matriz;
+  return { matriz, cabe };
+}
+
+const entraEnDia = (carga: number, piezas: number, capacidad: number) =>
+  carga + piezas <= capacidad + 1e-9 || (carga === 0 && piezas > capacidad);
+
+/** Días que gasta el reparto codicioso si abre uno nuevo cada vez que algo no cabe. */
+function diasQueAbre(bloques: readonly Bloque[], capacidad: number): number {
+  const carga: number[] = [];
+  for (const b of bloques) {
+    const d = carga.findIndex((c) => entraEnDia(c, b.piezas, capacidad));
+    if (d < 0) carga.push(b.piezas); else carga[d] += b.piezas;
+  }
+  return carga.length;
+}
+
+/**
+ * Reparto de partida que respeta el ritmo. Se prueba el orden de la cotización y, si no
+ * alcanza, de mayor a menor. Como los muebles no se parten, a veces no caben en los días
+ * que da la división: entonces se abre otro día en vez de pasarse del ritmo.
+ */
+function partida(bloques: readonly Bloque[], dias: number, lineas: number, capacidad: number): { matriz: Int32Array; dias: number } {
+  const porTamano = [...bloques].sort((a, b) => b.piezas - a.piezas);
+  for (const orden of [bloques, porTamano]) {
+    const r = repartoInicial(orden, dias, lineas, capacidad);
+    if (r.cabe) return { matriz: r.matriz, dias };
+  }
+  const [enOrden, ordenados] = [diasQueAbre(bloques, capacidad), diasQueAbre(porTamano, capacidad)];
+  const n = Math.max(dias, Math.min(enOrden, ordenados));
+  return { matriz: repartoInicial(enOrden <= ordenados ? bloques : porTamano, n, lineas, capacidad).matriz, dias: n };
 }
 
 function aplicar(matriz: Int32Array, lineas: number, dia: number, b: Bloque, signo: number): void {
@@ -259,13 +292,13 @@ function piezasDelDia(matriz: Int32Array, lineas: number, dia: number, piezasPor
  */
 export function buscarReparto(entrada: EntradaReparto, opciones: OpcionesBusqueda = {}): ResultadoReparto {
   const lineas = entrada.lineas.length;
-  const dias = diasNecesarios(entrada);
+  const diasMinimos = diasNecesarios(entrada);
   const vacio: ResultadoReparto = {
     reparto: { matriz: new Int32Array(0), dias: 0, lineas },
-    tableros: 0, costo: 0, excesoCapacidad: 0, iteraciones: 0, podados: 0,
+    tableros: 0, tablerosInicial: 0, costo: 0, excesoCapacidad: 0, iteraciones: 0, podados: 0,
     optimo: true, aciertosCache: 0, evaluaciones: 0,
   };
-  if (dias === 0 || lineas === 0) return vacio;
+  if (diasMinimos === 0 || lineas === 0) return vacio;
 
   const piezasPorLinea = new Float64Array(lineas);
   entrada.lineas.forEach((l, i) => { piezasPorLinea[i] = l.piezasPorUnidad; });
@@ -274,7 +307,8 @@ export function buscarReparto(entrada: EntradaReparto, opciones: OpcionesBusqued
   const bloques = armarBloques(entrada.lineas);
   const evaluador = new Evaluador(entrada.evaluarDia, lineas, Math.max(64, opciones.cacheMax ?? 200_000));
 
-  let actual = repartoInicial(bloques, dias, lineas, capacidad);
+  const { matriz: matrizInicial, dias } = partida(bloques, diasMinimos, lineas, capacidad);
+  let actual = matrizInicial;
   const costos = new Float64Array(dias);
   const laminas = new Int32Array(dias);
   for (let d = 0; d < dias; d++) {
@@ -292,6 +326,7 @@ export function buscarReparto(entrada: EntradaReparto, opciones: OpcionesBusqued
   let mejorMatriz = Int32Array.from(actual);
   let mejorCosto = costoActual;
   let mejorTableros = sumar32(laminas);
+  const tablerosInicial = mejorTableros;
   let iteraciones = 0;
   let podados = 0;
 
@@ -302,7 +337,7 @@ export function buscarReparto(entrada: EntradaReparto, opciones: OpcionesBusqued
   const cota = cotaInferior(entrada).tableros;
 
   if ((tiempoMax === 0 && topeIter === 0) || dias < 2 || mejorTableros <= cota) {
-    return armarResultado(mejorMatriz, dias, lineas, mejorTableros, mejorCosto, iteraciones, podados,
+    return armarResultado(mejorMatriz, dias, lineas, mejorTableros, tablerosInicial, mejorCosto, iteraciones, podados,
       mejorTableros <= cota, evaluador, piezasPorLinea, capacidad);
   }
 
@@ -406,12 +441,12 @@ export function buscarReparto(entrada: EntradaReparto, opciones: OpcionesBusqued
     }
   }
 
-  return armarResultado(mejorMatriz, dias, lineas, mejorTableros, mejorCosto, iteraciones, podados,
+  return armarResultado(mejorMatriz, dias, lineas, mejorTableros, tablerosInicial, mejorCosto, iteraciones, podados,
     mejorTableros <= cota, evaluador, piezasPorLinea, capacidad);
 }
 
 function armarResultado(
-  matriz: Int32Array, dias: number, lineas: number, tableros: number, costo: number,
+  matriz: Int32Array, dias: number, lineas: number, tableros: number, tablerosInicial: number, costo: number,
   iteraciones: number, podados: number, optimo: boolean, evaluador: Evaluador,
   piezasPorLinea: Float64Array, capacidad: number,
 ): ResultadoReparto {
@@ -419,7 +454,7 @@ function armarResultado(
   for (let d = 0; d < dias; d++) exceso += Math.max(0, piezasDelDia(matriz, lineas, d, piezasPorLinea) - capacidad);
   return {
     reparto: { matriz, dias, lineas },
-    tableros, costo: r3(costo), excesoCapacidad: r3(exceso), iteraciones, podados, optimo,
+    tableros, tablerosInicial, costo: r3(costo), excesoCapacidad: r3(exceso), iteraciones, podados, optimo,
     aciertosCache: evaluador.aciertos, evaluaciones: evaluador.evaluaciones,
   };
 }

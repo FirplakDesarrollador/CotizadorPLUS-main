@@ -3521,3 +3521,18 @@ Cada máquina guarda fases de corte (2 a su máximo), dirección del primer cort
 ## [2026-12-18] update | SB sin gola ni refuerzo horizontal
 
 Se agrega la migración `0286_sb_sin_gola.sql`, que crea la tipología `SB` como copia del estado vigente de `SB-SM` (sin tocar `SB-SM`): retira `gola_madera` y `refuerzo_horizontal`, deja 7 piezas y fija la puerta en `A-4.8189-RV` (3,2 mm bajo el frente falso) con ejes normalizados. Conserva reglas, herrajes, agrupación y ausencia de manijas de `SB-SM`. Se agrega `SB` a `FRENTES_HEREDADOS` y la prueba `tests/sb-sin-gola.test.ts`. La migración fue aplicada en Supabase y verificada en vivo: 7 piezas, 8 reglas y 3 herrajes, con paridad de reglas y herrajes respecto a SB-SM. Ver [sb_sin_gola.md](wiki/sb_sin_gola.md).
+## [2026-12-16] update | Programas de corte para las seccionadoras
+
+El optimizador descarga un programa por material y por día para la seccionadora activa: PTX en las tres y, además, WinCut en la SCM. Pendiente de validar en máquina. Ver [programas_corte.md](wiki/programas_corte.md).
+
+## [2026-12-16] update | Selector de seccionadora al exportar programas
+
+El panel de programas permite elegir cualquiera de las tres máquinas. Reutiliza el acomodo si sus parámetros lo permiten (ajusta pila y formato) o pide optimizar para ella. Ver [programas_corte.md](wiki/programas_corte.md).
+
+## [2026-12-16] update | Corrección completa del optimizador y la exportación
+
+Ritmo diario respetado, un solo plan de días, esquemas siempre cortables, cota correcta, criterios activos, tiempo acotado y avisos de datos faltantes. Ver [optimizador_corte.md](wiki/optimizador_corte.md) y [programas_corte.md](wiki/programas_corte.md).
+
+## [2026-12-18] update | Sin subtotal de muebles en el resumen del PDF
+
+Se retiró la fila “Subtotal muebles con herrajes incorporados” de la plantilla FIRPLAK en español e inglés. Los totales no cambian. Ver [plantilla_propuesta_firplak.md](wiki/plantilla_propuesta_firplak.md).

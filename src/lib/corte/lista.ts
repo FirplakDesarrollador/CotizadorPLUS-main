@@ -4,10 +4,10 @@
 // y el reparto por módulo los calcula `plan-diario.ts`.
 // Módulo puro: recibe datos ya calculados por el motor.
 import {
-  formatoConfigurado, laminasPorPila, refilosLamina,
+  formatoConfigurado, pilaEfectiva, refilosLamina,
   type ConfigOptimizador, type FormatoLamina,
 } from './config';
-import { areaConSierra, medidaParaCorte } from './medida-corte';
+import { laminasMinimasPorArea, medidaParaCorte } from './medida-corte';
 import { MAQUINAS, alertasMaquina } from './maquinas';
 
 const MM_POR_IN = 25.4;
@@ -139,12 +139,14 @@ export function construirListaCorte(modulos: ModuloEntrada[], tableros: TableroI
     if (formato) {
       const areaLamina = formato.largoMm * formato.anchoMm;
       const areaUtil = (formato.largoMm - refilos.izquierdo - refilos.derecho) * (formato.anchoMm - refilos.superior - refilos.inferior);
-      const enLamina = medidas.every(({ medida }) => medida !== null);
+      const enLamina = medidas.every(({ f, medida }) => medida !== null || !(f.largoMm > 0 && f.anchoMm > 0));
+      if (filasMat.some((f) => !(f.largoMm > 0 && f.anchoMm > 0))) alertas.push('Hay piezas sin medida en el despiece');
       if (!enLamina) alertas.push('Hay piezas más grandes que la lámina útil');
       if (medidas.some(({ medida }) => medida?.medidaConRefilado)) alertas.push('Hay medidas nominales que incluyen refilado');
-      const areaConSierraMm2 = medidas.reduce((s, { f, medida }) => s + f.cantidad * areaConSierra(medida ?? f, formato, refilos, cfg.discoMm), 0);
-      if (areaUtil > 0 && areaNetaMm2 > 0) {
-        laminasMinimas = Math.ceil(areaConSierraMm2 / areaUtil);
+      // Lo que no cabe no se corta: no puede subir la cota.
+      const caben = medidas.flatMap(({ f, medida }) => (medida ? [{ ...medida, cantidad: f.cantidad }] : []));
+      if (areaUtil > 0 && areaNetaMm2 > 0 && caben.length) {
+        laminasMinimas = laminasMinimasPorArea(caben, formato, refilos, cfg.discoMm);
         laminasMaxDesperdicio = Math.floor(areaNetaMm2 / (areaLamina * (1 - cfg.desperdicioMaxPct / 100)));
         desperdicioMinimoPct = r1((1 - areaNetaMm2 / (laminasMinimas * areaLamina)) * 100);
         if (laminasMaxDesperdicio < laminasMinimas) {
@@ -154,8 +156,9 @@ export function construirListaCorte(modulos: ModuloEntrada[], tableros: TableroI
     }
 
     const espesorMm = tab?.espesor_mm != null ? Number(tab.espesor_mm) : null;
-    const pila = laminasPorPila(cfg, espesorMm);
+    const { laminas: pila, estimada } = pilaEfectiva(cfg, espesorMm);
     if (espesorMm != null && pila == null) alertas.push(`Sin altura de pila para ${espesorMm} mm`);
+    if (estimada) alertas.push(`Pila de ${pila} estimada para ${espesorMm} mm: confírmala en Láminas por pila`);
     // Límites físicos de la seccionadora elegida: lámina que no entra y pila alta.
     alertas.push(...alertasMaquina(MAQUINAS[cfg.maquinaId], formato, espesorMm, pila));
 

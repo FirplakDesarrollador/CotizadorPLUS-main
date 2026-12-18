@@ -289,9 +289,34 @@ export function refilosFases(cfg: Pick<ConfigOptimizador, 'nivelesCorte'> & Part
   return { fase2: n(cfg.refiladoFase2Mm), fase3: cfg.nivelesCorte >= 3 ? n(cfg.refiladoFase3Mm) : 0 };
 }
 
+/**
+ * Medidas mínimas de un retazo que vale la pena guardar. Con los dos mínimos en 0 no hay
+ * criterio definido y cualquier tira contaría como retazo: se usan los valores de planta.
+ */
+export function minimosSobrante(cfg: Pick<ConfigOptimizador, 'sobranteMinLargoMm' | 'sobranteMinAnchoMm'>): { mayor: number; menor: number } {
+  const d = CONFIG_OPTIMIZADOR_DEFAULT;
+  const [l, a] = cfg.sobranteMinLargoMm > 0 || cfg.sobranteMinAnchoMm > 0
+    ? [cfg.sobranteMinLargoMm, cfg.sobranteMinAnchoMm] : [d.sobranteMinLargoMm, d.sobranteMinAnchoMm];
+  return { mayor: Math.max(l, a), menor: Math.min(l, a) };
+}
+
 export function formatoConfigurado(cfg: ConfigOptimizador, formato: string | null | undefined): FormatoLamina | null {
   const codigo = normalizarFormato(formato);
   return cfg.formatos.find((f) => f.codigo === codigo) ?? null;
+}
+
+/**
+ * Pila que se usa al cortar. Si el espesor no está configurado se deduce de los que sí,
+ * sin pasar nunca de una altura de paquete ya aprobada: un tablero más delgado toma las
+ * láminas del siguiente más grueso, y uno más grueso las que quepan en la pila más alta.
+ */
+export function pilaEfectiva(cfg: ConfigOptimizador, espesorMm: number | null | undefined): { laminas: number | null; estimada: boolean } {
+  const exacta = laminasPorPila(cfg, espesorMm);
+  const e = Number(espesorMm);
+  if (exacta != null || !(e > 0) || !cfg.pilas.length) return { laminas: exacta, estimada: false };
+  const gruesa = cfg.pilas.filter((p) => p.espesorMm > e).sort((a, b) => a.espesorMm - b.espesorMm)[0];
+  const alto = Math.max(...cfg.pilas.map((p) => p.espesorMm * p.laminas));
+  return { laminas: gruesa ? gruesa.laminas : Math.max(1, Math.floor(alto / e + 1e-9)), estimada: true };
 }
 
 // Láminas que la seccionadora corta a la vez para un espesor. null = espesor sin dato.

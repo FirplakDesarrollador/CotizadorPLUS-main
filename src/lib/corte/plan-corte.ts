@@ -13,7 +13,7 @@
 // repartir la producción en jornadas.
 import type { ConfigOptimizador } from './config';
 import { construirListaCorte, type ModuloEntrada, type TableroInfo } from './lista';
-import { materialPrincipal, planDiarioDeCorte, type ModuloPlanEntrada } from './plan-diario';
+import { materialPrincipal, type ModuloPlanEntrada, type PlanDiario } from './plan-diario';
 import {
   buscarReparto, unidadesDelDia,
   type EntradaReparto, type LineaReparto, type OpcionesBusqueda, type Reparto,
@@ -73,6 +73,8 @@ export type CorteDia = {
   }[];
   materiales: MaterialDia[];
   sinFormato: string[];
+  /** Ej.: un mueble que solo ya pasa del ritmo. No existe en guardados antiguos. */
+  alertas?: string[];
   totales: TotalesCorte;
 };
 
@@ -101,9 +103,23 @@ export type PlanCorte = {
   porMaterial: FilaMaterial[];
 };
 
-const M2 = (mm2: number) => Math.round(mm2 / 1e4) / 100;
 const pct = (n: number) => Math.round(n * 1000) / 1000;
 const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export type OpcionesPlan = OpcionesBusqueda & {
+  /**
+   * Tope en ms para los acomodos definitivos (proyecto completo y días). Cada material
+   * recibe al menos un acomodo completo, así que un proyecto enorme puede pasarse.
+   */
+  acomodoMaxMs?: number;
+  /** Aviso de avance para la pantalla. */
+  alAvanzar?: (etapa: string) => void;
+};
+
+/** Tiempos de una corrida en pantalla: los acomodos definitivos tienen el doble que la búsqueda del reparto. */
+export const opcionesDePlan = (cfg: ConfigOptimizador): OpcionesPlan => ({
+  tiempoMaxMs: cfg.repartoTiempoMs, acomodoMaxMs: Math.max(10_000, cfg.repartoTiempoMs * 2),
+});
 
 /**
  * Plan de corte del proyecto, día por día.
@@ -116,9 +132,11 @@ export function planDeCorte(
   tableros: readonly TableroInfo[],
   cfg: ConfigOptimizador,
   texturaDe: (material: string) => string,
-  busqueda: OpcionesBusqueda = {},
+  busqueda: OpcionesPlan = {},
 ): PlanCorte {
-  const todoJunto = esquemasDe(modulos, tableros, cfg, texturaDe);
+  const { acomodoMaxMs, alAvanzar } = busqueda;
+  alAvanzar?.('Acomodando el proyecto completo');
+  const todoJunto = esquemasDe(modulos, tableros, cfg, texturaDe, acomodoMaxMs == null ? undefined : acomodoMaxMs / 3);
   const ritmo = Math.round(cfg.piezasPorDia);
   const completo = { ...totalesDe(todoJunto.materiales), ...todoJunto };
 
@@ -138,9 +156,11 @@ export function planDeCorte(
   const cfgRapida: ConfigOptimizador = { ...cfg, iteraciones: 0, tiempoMaxMs: 0, heuristicasMax: 4 };
   const entrada = entradaDeReparto(modulos, tableros, cfgRapida, texturaDe, ritmo, cfg);
   const semilla = busqueda.semilla ?? 20261014;
-  const inicial = buscarReparto(entrada, { iteracionesMax: 0, tiempoMaxMs: 0 });
+  alAvanzar?.('Repartiendo los muebles entre días');
   const hallado = buscarReparto(entrada, { ...busqueda, semilla });
-  const dias = diasDesdeReparto(hallado.reparto, modulos, tableros, cfg, texturaDe);
+  const dias = diasDesdeReparto(hallado.reparto, modulos, tableros, cfg, texturaDe, busqueda);
+  // Con piezas que no caben, la cota de área no cuenta lo mismo que el plan.
+  const completas = dias.every((d) => !d.sinFormato.length && d.materiales.every((m) => !m.esquema.plan.noCaben.length));
 
   return {
     ritmo,
@@ -150,8 +170,8 @@ export function planDeCorte(
     porMaterial: consolidarPorMaterial(dias),
     reparto: {
       iteraciones: hallado.iteraciones,
-      optimo: hallado.optimo,
-      tablerosInicial: inicial.tableros,
+      optimo: hallado.optimo && completas,
+      tablerosInicial: hallado.tablerosInicial,
       cotaTableros: completo.laminas,
       semilla,
       evaluaciones: hallado.evaluaciones,
@@ -173,7 +193,7 @@ function entradaDeReparto(
   const lineas: LineaReparto[] = modulos.map((m) => ({
     lineaId: m.lineaId,
     unidades: Number(m.cantidad) > 0 ? Math.round(Number(m.cantidad)) : 1,
-    grupoId: m.grupoId ?? null,
+    grupoId: seReparte(m, modulos) ? null : m.grupoId ?? null,
     piezasPorUnidad: piezasDe(m),
   }));
 
@@ -200,6 +220,22 @@ function entradaDeReparto(
   };
 }
 
+/**
+ * Un módulo que es el único de su grupo se reparte por unidades completas: cada unidad es
+ * un mueble (o un conjunto armado) entero. Solo se queda junto si comparte grupo con otra
+ * línea o si una unidad trae fracciones de pieza, que se redondearían en cada día.
+ */
+function seReparte(m: ModuloProyecto, modulos: readonly ModuloProyecto[]): boolean {
+  if (!m.grupoId) return true;
+  if (modulos.some((x) => x !== m && x.grupoId === m.grupoId)) return false;
+  const porMedida = new Map<string, number>();
+  for (const p of m.piezas) {
+    const clave = [m.tableroPorRol[p.rol] ?? '', p.pieza, p.largoIn, p.anchoIn, p.cantoLargos, p.cantoAnchos, p.cantoCalibre ?? ''].join('|');
+    porMedida.set(clave, (porMedida.get(clave) ?? 0) + Math.max(0, p.cant));
+  }
+  return [...porMedida.values()].every((n) => Math.abs(n - Math.round(n)) < 1e-6);
+}
+
 const piezasDe = (m: ModuloProyecto) => m.piezas.reduce((s, p) => s + (p.cant > 0 ? p.cant : 0), 0);
 
 // El reparto elegido, ya acomodado con la configuracion completa.
@@ -209,7 +245,10 @@ function diasDesdeReparto(
   tableros: readonly TableroInfo[],
   cfg: ConfigOptimizador,
   texturaDe: (material: string) => string,
+  { acomodoMaxMs, alAvanzar }: OpcionesPlan = {},
 ): CorteDia[] {
+  const fin = acomodoMaxMs == null ? null : Date.now() + acomodoMaxMs * (2 / 3);
+  const capacidad = Math.round(cfg.piezasPorDia) * (1 + cfg.toleranciaRitmoPct / 100);
   const enVariosDias = modulos.map((_, i) => {
     let n = 0;
     for (let d = 0; d < reparto.dias; d++) if (reparto.matriz[d * reparto.lineas + i] > 0) n++;
@@ -222,10 +261,16 @@ function diasDesdeReparto(
     const delDia = modulos.map((m, i) => ({ ...m, cantidad: u[i] })).filter((m) => m.cantidad > 0);
     if (!delDia.length) continue; // un dia sin trabajo no se muestra.
 
-    const { materiales, sinFormato } = esquemasDe(delDia, tableros, cfg, texturaDe);
+    alAvanzar?.(`Acomodando el día ${d + 1} de ${reparto.dias}`);
+    const { materiales, sinFormato } = esquemasDe(delDia, tableros, cfg, texturaDe,
+      fin == null ? undefined : Math.max(0, fin - Date.now()) / (reparto.dias - d));
+    const piezas = r2(delDia.reduce((s, m) => s + m.cantidad * piezasDe(m), 0));
     dias.push({
       dia: dias.length + 1,
-      piezas: r2(delDia.reduce((s, m) => s + m.cantidad * piezasDe(m), 0)),
+      piezas,
+      alertas: piezas > capacidad + 1e-6
+        ? [`${piezas} piezas pasan del ritmo de ${Math.round(cfg.piezasPorDia)}: ${delDia.map((m) => m.codigo).join(', ')} no se puede repartir entre días.`]
+        : [],
       modulos: modulos
         .map((m, i) => ({ m, i, unidades: u[i] }))
         .filter((x) => x.unidades > 0)
@@ -245,14 +290,31 @@ function diasDesdeReparto(
   return dias;
 }
 
+/** Tabla de jornadas con los mismos días de los esquemas y de los programas de corte. */
+export function planDiarioDesdePlan(plan: PlanCorte): PlanDiario {
+  const total = r2(plan.dias.reduce((s, d) => s + d.piezas, 0));
+  return {
+    ritmo: plan.ritmo,
+    totalPiezas: total,
+    diasMinimos: plan.ritmo > 0 ? Math.ceil(total / plan.ritmo) : 0,
+    dias: plan.dias.map((d) => ({
+      dia: d.dia, piezas: d.piezas, libre: Math.max(0, r2(plan.ritmo - d.piezas)),
+      materiales: [...new Set(d.modulos.map((m) => m.material))],
+      items: d.modulos.map((m, i) => ({ lineaId: `${d.dia}-${i}`, ...m })),
+      alertas: d.alertas ?? [],
+    })),
+  };
+}
+
 function esquemasDe(
   modulos: readonly ModuloProyecto[],
   tableros: readonly TableroInfo[],
   cfg: ConfigOptimizador,
   texturaDe: (material: string) => string,
+  presupuestoMs?: number,
 ): { materiales: MaterialDia[]; sinFormato: string[] } {
   const lista = construirListaCorte([...modulos], [...tableros], cfg);
-  const { esquemas, sinFormato } = esquemasDesdeLista(lista, cfg, texturaDe);
+  const { esquemas, sinFormato } = esquemasDesdeLista(lista, cfg, texturaDe, presupuestoMs);
   return {
     materiales: esquemas.map((esquema) => ({
       material: esquema.material,
