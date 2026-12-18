@@ -21,9 +21,9 @@ La barra superior conserva las mismas tres acciones de CEMA: **Volver**, **Guard
 
 El interruptor situado antes del listado guarda `showModuleSchedule` en la plantilla. Predeterminado ON; OFF elimina por completo la página de programación al imprimir, sin afectar importes ni resumen. Ver [reglas y evidencia](inferiores_b_ow_mo_programacion_pdf.md).
 
-## Pie del resumen comercial (2026-11-13)
+## Pie del resumen comercial (2026-11-13, actualizado 2026-12-18)
 
-El pie de la tabla **Resumen de la cotización** muestra solo **Subtotal muebles con herrajes incorporados** y el total (con IVA cuando aplica). Se retiró la fila intermedia “Herrajes / otros adicionales (ver detalle)”. Los artículos de **Agregar herrajes/otros** siguen con cantidades y valores en su sección propia, y el total los sigue incluyendo una sola vez.
+El pie de la tabla **Resumen de la cotización** muestra solo los totales: TOTAL ANTES DE IVA, IVA y TOTAL CON IVA INCLUIDO en COP, o TOTAL en USD. El 2026-12-18 se retiró la fila “Subtotal muebles con herrajes incorporados” (también en inglés) y antes la fila “Herrajes / otros adicionales (ver detalle)”. Los artículos de **Agregar herrajes/otros** siguen con cantidades y valores en su sección propia, y el total los sigue incluyendo una sola vez.
 
 ## Versión en inglés (2026-11-13)
 

@@ -3529,3 +3529,7 @@ El panel de programas permite elegir cualquiera de las tres máquinas. Reutiliza
 ## [2026-12-16] update | Corrección completa del optimizador y la exportación
 
 Ritmo diario respetado, un solo plan de días, esquemas siempre cortables, cota correcta, criterios activos, tiempo acotado y avisos de datos faltantes. Ver [optimizador_corte.md](wiki/optimizador_corte.md) y [programas_corte.md](wiki/programas_corte.md).
+
+## [2026-12-18] update | Sin subtotal de muebles en el resumen del PDF
+
+Se retiró la fila “Subtotal muebles con herrajes incorporados” de la plantilla FIRPLAK en español e inglés. Los totales no cambian. Ver [plantilla_propuesta_firplak.md](wiki/plantilla_propuesta_firplak.md).
