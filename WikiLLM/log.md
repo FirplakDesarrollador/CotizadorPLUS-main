@@ -3517,3 +3517,7 @@ El campo Máquina pasa a ser un selector de Huahua HP280, Holz-Her TECTRA 6120P 
 ## [2026-12-01] update | Fases y refilados editables por seccionadora
 
 Cada máquina guarda fases de corte (2 a su máximo), dirección del primer corte, refilado por lado y refilados de 2.ª y 3.ª fase. El motor, la secuencia de cortes, la lista y el Excel los usan. Ver [seccionadoras.md](wiki/seccionadoras.md).
+
+## [2026-12-18] update | SB sin gola ni refuerzo horizontal
+
+Se agrega la migración `0286_sb_sin_gola.sql`, que crea la tipología `SB` como copia del estado vigente de `SB-SM` (sin tocar `SB-SM`): retira `gola_madera` y `refuerzo_horizontal`, deja 7 piezas y fija la puerta en `A-4.8189-RV` (3,2 mm bajo el frente falso) con ejes normalizados. Conserva reglas, herrajes, agrupación y ausencia de manijas de `SB-SM`. Se agrega `SB` a `FRENTES_HEREDADOS` y la prueba `tests/sb-sin-gola.test.ts`. La migración fue aplicada en Supabase y verificada en vivo: 7 piezas, 8 reglas y 3 herrajes, con paridad de reglas y herrajes respecto a SB-SM. Ver [sb_sin_gola.md](wiki/sb_sin_gola.md).

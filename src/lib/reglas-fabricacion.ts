@@ -1,7 +1,7 @@
 import type { Pieza, Regla } from './engine';
 import { toInches, type UnidadDim } from './engine';
 
-const FRENTES_HEREDADOS = new Set(['BLS', 'BLS-RS-SM', 'BOV', 'BOV-SF', 'CC', 'POD', 'UV', 'UDB', 'UVFD', 'USVFD', 'WLD', 'WER', 'WPC', 'BOMH-1', 'BOMH-1-FE', 'KF', 'SLOC', 'SB-SM', 'SBAS']);
+const FRENTES_HEREDADOS = new Set(['BLS', 'BLS-RS-SM', 'BOV', 'BOV-SF', 'CC', 'POD', 'UV', 'UDB', 'UVFD', 'USVFD', 'WLD', 'WER', 'WPC', 'BOMH-1', 'BOMH-1-FE', 'KF', 'SLOC', 'SB', 'SB-SM', 'SBAS']);
 
 /** Geometría de fabricación BOV, separada de la normalización histórica de ejes. */
 export function ajustarGeometriaBov<T extends Pieza>(piezas: readonly T[], pref: string): T[] {
