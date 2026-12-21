@@ -20486,13 +20486,14 @@
 "clave_fusion": null,
 "formula_largo_grupo": null,
 "visualizacion": {
-"y": "P-D",
-"z": "332.8",
+"y": "0",
+"z": "MW > 0 ? A-80-TR-MW : FI",
 "plano": "XY",
 "funcion": "estante",
 "version": 1,
 "confirmado": true,
-"intercambiar": false
+"intercambiar": false,
+"nota": "Entrepa\u00f1o fijo con profundidad de base, detr\u00e1s de los frentes; su posici\u00f3n sigue el alto libre del horno (horno_alto)."
 }
 },
 {
@@ -20534,7 +20535,7 @@
 "rol_tablero": "caja",
 "formula_cantidad": "1",
 "formula_largo": "L-117/25.4",
-"formula_ancho": "183/25.4",
+"formula_ancho": "(A-80/25.4-TR-horno_alto)<180/25.4 ? 68/25.4 : 183/25.4",
 "resta_largo": 0,
 "resta_ancho": 0,
 "cantos": {
@@ -20565,8 +20566,8 @@
 "nombre": "frente_izq",
 "rol_tablero": "frente",
 "formula_cantidad": "1",
-"formula_largo": "horno_alto <= A-(419.2/25.4) ? horno_alto : A-(419.2/25.4)",
-"formula_ancho": "((L-RV)-horno_largo)/2",
+"formula_largo": "(L-horno_largo)/2",
+"formula_ancho": "horno_alto",
 "resta_largo": 0,
 "resta_ancho": 0,
 "cantos": {
@@ -20575,7 +20576,7 @@
 "calibre": "22x1"
 },
 "orden": 80,
-"notas": "FRENTE IZQ C; conserva el alto libre del horno y adapta su ancho. | 0153: alto limitado al vano entre frente_gaveta y refuerzo delantero.",
+"notas": "FRENTE IZQ C; largo igual al alto libre del horno y ancho (L - largo del horno) / 2.",
 "created_at": "2026-10-01T19:40:43.514044+00:00",
 "updated_at": "2026-10-01T21:39:41.896433+00:00",
 "tarugos": 0,
@@ -20586,13 +20587,13 @@
 "visualizacion": {
 "x": "TC",
 "y": "0",
-"z": "339.2",
-"nota": "Frente lateral contenido entre los laterales y alineado exactamente con su borde frontal.",
+"z": "MW > 0 ? A-80-MW : FI+TR",
+"nota": "Frente lateral del horno: largo igual al alto libre del horno y ancho (L - largo del horno) / 2; queda entre el entrepa\u00f1o fijo y el refuerzo delantero.",
 "plano": "XZ",
 "funcion": "frente",
 "version": 1,
 "confirmado": true,
-"intercambiar": true
+"intercambiar": false
 }
 },
 {
@@ -20601,8 +20602,8 @@
 "nombre": "frente_der",
 "rol_tablero": "frente",
 "formula_cantidad": "1",
-"formula_largo": "horno_alto <= A-(419.2/25.4) ? horno_alto : A-(419.2/25.4)",
-"formula_ancho": "((L-RV)-horno_largo)/2",
+"formula_largo": "(L-horno_largo)/2",
+"formula_ancho": "horno_alto",
 "resta_largo": 0,
 "resta_ancho": 0,
 "cantos": {
@@ -20611,7 +20612,7 @@
 "calibre": "22x1"
 },
 "orden": 81,
-"notas": "FRENTE DER C; conserva el alto libre del horno y adapta su ancho. | 0153: alto limitado al vano entre frente_gaveta y refuerzo delantero.",
+"notas": "FRENTE DER C; largo igual al alto libre del horno y ancho (L - largo del horno) / 2.",
 "created_at": "2026-10-01T19:40:43.514044+00:00",
 "updated_at": "2026-10-01T21:39:41.896433+00:00",
 "tarugos": 0,
@@ -20622,13 +20623,13 @@
 "visualizacion": {
 "x": "L-TC-W",
 "y": "0",
-"z": "339.2",
-"nota": "Frente lateral contenido entre los laterales y alineado exactamente con su borde frontal.",
+"z": "MW > 0 ? A-80-MW : FI+TR",
+"nota": "Frente lateral del horno: largo igual al alto libre del horno y ancho (L - largo del horno) / 2; queda entre el entrepa\u00f1o fijo y el refuerzo delantero.",
 "plano": "XZ",
 "funcion": "frente",
 "version": 1,
 "confirmado": true,
-"intercambiar": true
+"intercambiar": false
 }
 },
 {
@@ -20638,7 +20639,7 @@
 "rol_tablero": "frente",
 "formula_cantidad": "1",
 "formula_largo": "L-RV",
-"formula_ancho": "332.8/25.4",
+"formula_ancho": "A-80/25.4-TR-horno_alto",
 "resta_largo": 0,
 "resta_ancho": 0,
 "cantos": {
@@ -20670,7 +20671,7 @@
 "nombre": "fondo",
 "rol_tablero": "fondo",
 "formula_cantidad": "1",
-"formula_largo": "332.8/25.4",
+"formula_largo": "MW > 0 ? A-80/25.4-MW : A-80/25.4-horno_alto",
 "formula_ancho": "L-16/25.4",
 "resta_largo": 0,
 "resta_ancho": 0,
@@ -20690,7 +20691,8 @@
 "funcion": "respaldo",
 "version": 1,
 "confirmado": true,
-"intercambiar": true
+"intercambiar": true,
+"nota": "Fondo inferior desde la cara inferior de la base hasta la cara superior variable del entrepa\u00f1o fijo (horno_alto o claro MW)."
 }
 },
 {
@@ -20850,13 +20852,14 @@
 "clave_fusion": null,
 "formula_largo_grupo": null,
 "visualizacion": {
-"y": "P-D",
-"z": "332.8",
+"y": "0",
+"z": "MW > 0 ? A-80-TR-MW : FI",
 "plano": "XY",
 "funcion": "estante",
 "version": 1,
 "confirmado": true,
-"intercambiar": false
+"intercambiar": false,
+"nota": "Entrepa\u00f1o fijo con profundidad de base, detr\u00e1s de los frentes; su posici\u00f3n sigue el alto libre del horno (horno_alto)."
 }
 },
 {
@@ -20991,8 +20994,8 @@
 "nombre": "frente_izq",
 "rol_tablero": "frente",
 "formula_cantidad": "1",
-"formula_largo": "horno_alto <= A-(419.2/25.4) ? horno_alto : A-(419.2/25.4)",
-"formula_ancho": "((L-RV)-horno_largo)/2",
+"formula_largo": "(L-horno_largo)/2",
+"formula_ancho": "horno_alto",
 "resta_largo": 0,
 "resta_ancho": 0,
 "cantos": {
@@ -21001,7 +21004,7 @@
 "calibre": "22x1"
 },
 "orden": 80,
-"notas": "FRENTE IZQ C; conserva el alto libre del horno y adapta su ancho. | 0153: alto limitado al vano entre frente_gaveta y refuerzo delantero.",
+"notas": "FRENTE IZQ C; largo igual al alto libre del horno y ancho (L - largo del horno) / 2.",
 "created_at": "2026-10-01T21:46:37.139849+00:00",
 "updated_at": "2026-10-01T21:46:37.139849+00:00",
 "tarugos": 0,
@@ -21012,13 +21015,13 @@
 "visualizacion": {
 "x": "TC",
 "y": "0",
-"z": "339.2",
-"nota": "Frente lateral contenido entre los laterales y alineado exactamente con su borde frontal.",
+"z": "MW > 0 ? A-80-MW : FI+TR",
+"nota": "Frente lateral del horno: largo igual al alto libre del horno y ancho (L - largo del horno) / 2; queda entre el entrepa\u00f1o fijo y el refuerzo delantero.",
 "plano": "XZ",
 "funcion": "frente",
 "version": 1,
 "confirmado": true,
-"intercambiar": true
+"intercambiar": false
 }
 },
 {
@@ -21027,8 +21030,8 @@
 "nombre": "frente_der",
 "rol_tablero": "frente",
 "formula_cantidad": "1",
-"formula_largo": "horno_alto <= A-(419.2/25.4) ? horno_alto : A-(419.2/25.4)",
-"formula_ancho": "((L-RV)-horno_largo)/2",
+"formula_largo": "(L-horno_largo)/2",
+"formula_ancho": "horno_alto",
 "resta_largo": 0,
 "resta_ancho": 0,
 "cantos": {
@@ -21037,7 +21040,7 @@
 "calibre": "22x1"
 },
 "orden": 81,
-"notas": "FRENTE DER C; conserva el alto libre del horno y adapta su ancho. | 0153: alto limitado al vano entre frente_gaveta y refuerzo delantero.",
+"notas": "FRENTE DER C; largo igual al alto libre del horno y ancho (L - largo del horno) / 2.",
 "created_at": "2026-10-01T21:46:37.139849+00:00",
 "updated_at": "2026-10-01T21:46:37.139849+00:00",
 "tarugos": 0,
@@ -21048,13 +21051,13 @@
 "visualizacion": {
 "x": "L-TC-W",
 "y": "0",
-"z": "339.2",
-"nota": "Frente lateral contenido entre los laterales y alineado exactamente con su borde frontal.",
+"z": "MW > 0 ? A-80-MW : FI+TR",
+"nota": "Frente lateral del horno: largo igual al alto libre del horno y ancho (L - largo del horno) / 2; queda entre el entrepa\u00f1o fijo y el refuerzo delantero.",
 "plano": "XZ",
 "funcion": "frente",
 "version": 1,
 "confirmado": true,
-"intercambiar": true
+"intercambiar": false
 }
 },
 {
@@ -21064,7 +21067,7 @@
 "rol_tablero": "frente",
 "formula_cantidad": "1",
 "formula_largo": "L-RV",
-"formula_ancho": "332.8/25.4",
+"formula_ancho": "A-80/25.4-TR-horno_alto",
 "resta_largo": 0,
 "resta_ancho": 0,
 "cantos": {
@@ -21096,7 +21099,7 @@
 "nombre": "fondo",
 "rol_tablero": "fondo",
 "formula_cantidad": "1",
-"formula_largo": "332.8/25.4",
+"formula_largo": "MW > 0 ? A-80/25.4-MW : A-80/25.4-horno_alto",
 "formula_ancho": "L-16/25.4",
 "resta_largo": 0,
 "resta_ancho": 0,
@@ -21116,7 +21119,8 @@
 "funcion": "respaldo",
 "version": 1,
 "confirmado": true,
-"intercambiar": true
+"intercambiar": true,
+"nota": "Fondo inferior desde la cara inferior de la base hasta la cara superior variable del entrepa\u00f1o fijo (horno_alto o claro MW)."
 }
 }
 ],

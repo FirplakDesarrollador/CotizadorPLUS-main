@@ -99,7 +99,8 @@
         "tests/wld-frentes.test.ts",
         "tests/w-mo-hood.test.ts",
         "tests/wsm.test.ts",
-        "tests/w-sm.test.ts"
+        "tests/w-sm.test.ts",
+        "tests/svfdh-herrajes.test.ts"
       ],
       "tests": [
         "tests/b12-hoja-real.test.ts",
@@ -160,7 +161,8 @@
         "tests/wld-frentes.test.ts",
         "tests/w-mo-hood.test.ts",
         "tests/wsm.test.ts",
-        "tests/w-sm.test.ts"
+        "tests/w-sm.test.ts",
+        "tests/svfdh-herrajes.test.ts"
       ]
     },
     {
@@ -256,7 +258,8 @@
         "tests/referencia-cotizacion.test.ts",
         "tests/ubicacion-cotizacion.test.ts",
         "tests/valores-cotizacion.test.ts",
-        "tests/versiones.test.ts"
+        "tests/versiones.test.ts",
+        "scripts/reparar-svfdh-herrajes.ts"
       ],
       "tests": [
         "tests/catalogo-paginado.test.ts",

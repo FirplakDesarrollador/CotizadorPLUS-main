@@ -655,7 +655,14 @@ export function construirVisualizacion(members: PreparedGroupMember[], group: Gr
       const golaInferior=scene.paneles.find(p=>p.modulo===mi&&p.nombre==='gola_madera');
       const cuerpos=scene.paneles.filter(p=>p.modulo===mi&&p.cajon&&p.funcion!=='frente_gaveta');
       if (golaInferior && cuerpos.length) {
-        const necesario=Math.max(0,...cuerpos.map(p=>p.z+p.h-golaInferior.z));
+        // Solo los cuerpos que comparten la planta de la gola pueden chocar con
+        // ella; el trasero de BOMH puede quedar más alto en la parte posterior.
+        const solapaPlanta=(p: PanelVisual)=>p.x<golaInferior.x+golaInferior.w-0.001
+          &&p.x+p.w>golaInferior.x+0.001
+          &&p.y<golaInferior.y+golaInferior.d-0.001
+          &&p.y+p.d>golaInferior.y+0.001;
+        const bajoGola=cuerpos.filter(solapaPlanta);
+        const necesario=Math.max(0,...bajoGola.map(p=>p.z+p.h-golaInferior.z));
         const base=scene.paneles.find(p=>p.modulo===mi&&p.nombre==='base');
         const disponible=Math.max(0,Math.min(...cuerpos.map(p=>p.z-(base?base.z+base.h:0))));
         const bajar=Math.min(necesario,disponible);

@@ -918,7 +918,7 @@ export default function CotizadorForm({ tipos, tableros, trmDefault, presetDefau
                 <input type="text" required value={hornoAlto} onChange={(e) => setHornoAlto(e.target.value)} placeholder="153.2" className="inp" />
               </Field>
             </div>
-            <p className="text-xs text-amber-900">Ingresa las medidas libres que necesita el horno para quedar empotrado. Si el alto supera el vano disponible, los frentes laterales se ajustan entre la gaveta y el refuerzo superior.</p>
+            <p className="text-xs text-amber-900">Ingresa las medidas libres que necesita el horno para quedar empotrado. Los frentes laterales usan el alto libre del horno como largo y (largo total - largo del horno) / 2 como ancho.</p>
           </div>
         )}
 

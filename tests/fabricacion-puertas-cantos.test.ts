@@ -35,7 +35,12 @@ test('puertas muestran el alto en largo incluso cuando el ancho es mayor; normal
   assert.equal(original.formula_largo, 'A-RV');
   const gaveta = normalizarPlantillasFabricacion([{ ...original, nombre: 'frente_gaveta', formula_largo: '332.8/25.4' }], 'BOMH-1')[0];
   assert.equal(gaveta.formula_largo, 'L-RV');
-  assert.equal(gaveta.formula_ancho, '332.8/25.4');
+  assert.equal(gaveta.formula_ancho, 'A-80/25.4-TR-horno_alto');
+  assert.deepEqual(normalizarPlantillasFabricacion([gaveta], 'BOMH-1'), [gaveta]);
+  const fondo = normalizarPlantillasFabricacion([{ ...original, nombre: 'fondo', formula_largo: '332.8/25.4', visualizacion: { version: 1, funcion: 'respaldo', plano: 'XZ', intercambiar: true, z: '0', confirmado: true } }], 'BOMH-1')[0];
+  assert.equal(fondo.formula_largo, 'MW > 0 ? A-80/25.4-MW : A-80/25.4-horno_alto');
+  assert.equal(fondo.resta_largo, 0);
+  assert.deepEqual(normalizarPlantillasFabricacion([fondo], 'BOMH-1'), [fondo]);
 });
 
 test('base/tapa/refuerzos/golas conservan calibre y enchapan solo largos, sin alterar laterales ni gavetas', () => {

@@ -74,7 +74,7 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 - [BFD-SMG](wiki/bfd_smg.md) - Mueble inferior de dos puertas con gola metálica, entrepaño, fondo de 6 mm y mecanizado frontal 27 × 73 mm.
 - [DB-SMG](wiki/db_smg.md) - Tres familias comerciales de cajoneras con gola metálica (base, FE y SF), doce tipologías y mecanizado lateral 27 × 73 mm.
 - [BMW-1 y BMW-1-FE](wiki/bmw_1_hoja_real.md) - Mueble inferior para microondas y su variante con caja de gaveta de madera y riel full extension.
-- [BOMH-1 y BOMH-1-FE](wiki/bomh_1_horno_parametrico.md) - Mueble inferior para medio horno con hueco paramétrico y variantes de gaveta Tandem o grande Full Extension.
+- [BOMH-1 y BOMH-1-FE](wiki/bomh_1_horno_parametrico.md) - Mueble inferior para medio horno con hueco paramétrico, frentes laterales entre entrepaño y refuerzo, entrepaño móvil con `horno_alto`, fondo hasta la cara superior del fijo, trasero de gaveta dinámico (68/183 mm) y variantes de gaveta Tandem o grande Full Extension.
 - [BOV24 desde hoja real](wiki/bov24_hoja_real.md) - Referencia histórica y agrupación; geometría de frente sustituida por la regla BOV interno/BOV-SMG del 2026-11-07.
 - [Consumo de materiales: unidades y merma](wiki/consumo_materiales.md) - Tablero en m² y canto en metros lineales; por qué sus mermas son distintas y cómo se reconstruye el consumo desde el despiece.
 - [Holgura de 1mm sobre la estructura](wiki/holgura_1mm_estructura.md) - Por qué entrepaños y fondos se cortan 1mm más pequeños, qué tipos ya la tenían y el alcance aplicado en `0049`.
@@ -116,4 +116,4 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 - [SVFDH y SVFDH-SMG](wiki/svfdh.md) - Clones SVFD con dimensiones visibles y frente SMG reducido 30 mm.
 - [Validación de entrepaños en HDR](wiki/hdr_validacion_entrepanos.md) - Contraste de configuraciones guardadas con reglas actuales, revisión previa a exportar y auditoría de 837 módulos.
 
-- [PC, BMW y BOMH SM/SMG](wiki/pc_bmw_bomh_sm_smg.md) - Doce copias; fijos iguales a bases, gavetas pequeñas FE/Tandem, profundidad FE, frentes BMW-1 de L−3,2 mm con 30 mm reales entre fachadas, frentes BOMH y contornos SMG corregidos; catálogo BBL/BBLFD y recálculo autorizado de dos líneas históricas PC-MO.
+- [PC, BMW y BOMH SM/SMG](wiki/pc_bmw_bomh_sm_smg.md) - Doce copias; fijos iguales a bases, gavetas pequeñas FE/Tandem, profundidad FE, frentes BMW-1 de L−3,2 mm con 30 mm reales entre fachadas, frentes BOMH entre entrepaño y refuerzo, fondo BOMH hasta la cara superior del fijo, trasero BOMH dinámico (68/183 mm) y contornos SMG corregidos; catálogo BBL/BBLFD y recálculo autorizado de dos líneas históricas PC-MO.

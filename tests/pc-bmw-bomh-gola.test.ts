@@ -6,7 +6,7 @@ import { toInches } from '../src/lib/engine';
 import { calcularGrupoFisico, type PreparedGroupMember } from '../src/lib/group-engine';
 import { construirVisualizacion } from '../src/lib/visualizacion';
 import { normalizarPlantillasFabricacion, normalizarReglasFabricacion, ajustarEntrepanos } from '../src/lib/reglas-fabricacion';
-import { usaTkTorre, usaMoTorre, usaPuertaSupTorre, usaHuecoHornoParametrico, usaAltoMicroondas, usaPuertaParametrica, altoPorDefectoIn } from '../src/lib/muebles';
+import { usaTkTorre, usaMoTorre, usaPuertaSupTorre, usaHuecoHornoParametrico, usaAltoMicroondas, usaPuertaParametrica, altoPorDefectoIn, orientarPieza } from '../src/lib/muebles';
 import { codigoComercial } from '../src/lib/module-groups';
 import { validarMontaje } from '../src/lib/visualizacion-config';
 import { ajustarGavetasFe } from '../src/lib/gavetas';
@@ -105,16 +105,64 @@ test('el recorte superior existente sigue quitando la esquina; sin fondo el fijo
   }
 });
 
-test('BOMH superiores parten encima del fijo y terminan bajo el refuerzo de 80 mm',()=>{
-  for(const base of ['BOMH-1','BOMH-1-FE']) for(const suf of ['SM','SMG']) for(const espesor of [15,18]) {
-    const {scene}=calcular(base+'-'+suf,espesor);
+test('BOMH: frentes laterales del horno usan horno_alto de largo y (L-horno_largo)/2 de ancho',()=>{
+  const variantes=['BOMH-1','BOMH-1-FE','BOMH-1-SM','BOMH-1-SMG','BOMH-1-FE-SM','BOMH-1-FE-SMG'];
+  for(const pref of variantes) for(const espesor of [15,18]) {
+    const {calc,result,scene}=calcular(pref,espesor);
+    const L=calc.dims.L*25.4;
+    const hornoLargo=Number(result.vars.horno_largo)*25.4;
+    const hornoAlto=Number(result.vars.horno_alto)*25.4;
+    const anchoEsperado=(L-hornoLargo)/2;
+    for(const nombre of ['frente_izq','frente_der']) {
+      const pieza=result.piezas.find(p=>p.pieza===nombre)!;
+      assert.ok(pieza,`${pref}: ${nombre}`);
+      cerca(pieza.largoIn*25.4,anchoEsperado);
+      cerca(pieza.anchoIn*25.4,hornoAlto);
+      const visible=orientarPieza(pieza);
+      cerca(visible.largoIn*25.4,hornoAlto);
+      cerca(visible.anchoIn*25.4,anchoEsperado);
+      const panel=scene.paneles.find(p=>p.nombre===nombre)!;
+      assert.ok(panel,`${pref}: ${nombre} en escena`);
+      cerca(panel.w,anchoEsperado);
+      cerca(panel.h,hornoAlto);
+      cerca(panel.largo,anchoEsperado);
+      cerca(panel.ancho,hornoAlto);
+    }
     const fijo=scene.paneles.find(p=>p.nombre==='entrepano_fijo')!;
     const ref=scene.paneles.find(p=>p.nombre==='refuerzo_delantero')!;
-    for(const frente of scene.paneles.filter(p=>['frente_izq','frente_der'].includes(p.nombre))) {
-      cerca(frente.z,fijo.z+fijo.h);cerca(frente.z+frente.h,ref.z);
+    const frentes=scene.paneles.filter(p=>['frente_izq','frente_der'].includes(p.nombre));
+    cerca(fijo.y,0);
+    cerca(fijo.z,Number(result.vars.fijo_inferior_z)*25.4);
+    for(const frente of frentes) {
+      cerca(frente.y,0);
+      cerca(frente.x,frente.nombre==='frente_izq'?espesor:L-espesor-frente.w);
+      cerca(frente.z,fijo.z+fijo.h);
+      cerca(frente.z+frente.h,ref.z);
+      cerca(frente.z+frente.h,fijo.z+fijo.h+hornoAlto);
     }
+  }
+});
+
+test('BOMH: trasero_gaveta sigue la altura de frente_gaveta y FE conserva su regla',()=>{
+  for(const [pref,hornoAltoMm,esperado] of [
+    ['BOMH-1',450,183],['BOMH-1',500,68],
+    ['BOMH-1-SM',450,183],['BOMH-1-SM',460,68],
+    ['BOMH-1-SMG',450,183],['BOMH-1-SMG',460,68],
+  ] as const) {
+    const {scene,result}=calcular(pref,15,36,'in',24,{horno_alto:toInches(hornoAltoMm,'mm')});
+    const frente=scene.paneles.find(p=>p.nombre==='frente_gaveta')!;
     const trasero=scene.paneles.find(p=>p.funcion==='trasero_gaveta')!;
-    cerca(trasero.h,base.endsWith('-FE')?80:68);
+    const formulaAncho=(result.piezas.find(p=>p.pieza==='trasero_gaveta')!.anchoIn);
+    cerca(trasero.h,esperado);
+    assert.equal(esperado,frente.h<180?68:183,`${pref} con horno_alto ${hornoAltoMm} mm`);
+    assert.ok(Math.abs(formulaAncho*25.4-esperado)<0.001,`${pref}: trasero en despiece`);
+    assert.equal(scene.avisos.filter(a=>/inválid|no finita/.test(a)).length,0,scene.avisos.join('\n'));
+  }
+  for(const pref of ['BOMH-1-FE','BOMH-1-FE-SM','BOMH-1-FE-SMG']) for(const hornoAltoMm of [450,500]) {
+    const {scene}=calcular(pref,15,36,'in',24,{horno_alto:toInches(hornoAltoMm,'mm')});
+    const trasero=scene.paneles.find(p=>p.funcion==='trasero_gaveta')!;
+    cerca(trasero.h,80);
+    assert.ok(!scene.paneles.some(p=>p.nombre==='trasero_gaveta'),`${pref}: FE no usa trasero_gaveta`);
   }
 });
 
@@ -295,8 +343,15 @@ test('gavetas BMW/BOMH SM quedan bajo la gola sin colisiones y sobre la base',()
     const piso=scene.paneles.find(p=>p.nombre==='base')!;
     const noCabe=base==='BMW-1-FE'&&espesor===18;
     assert.equal(scene.avisos.some(a=>a.includes('no cabe entre la base y la gola')),noCabe);
+    const solapa=(a:{x:number;y:number;z:number;w:number;d:number;h:number},b:typeof gola,ejes:('x'|'y'|'z')[])=>ejes.every(e=>{
+      const tam=e==='x'?'w':e==='y'?'d':'h';
+      return a[e]<b[e]+b[tam]-0.001&&a[e]+a[tam]>b[e]+0.001;
+    });
     for(const p of scene.paneles.filter(p=>p.cajon && p.funcion!=='frente_gaveta')) {
-      if(!noCabe) assert.ok(p.z+p.h<=gola.z+0.001,`${base}: ${p.nombre} llega a ${p.z+p.h}; gola en ${gola.z}`);
+      // La gola ocupa solo la franja frontal (0..80 mm); un trasero más alto
+      // en la parte posterior no colisiona aunque supere su cota z.
+      if(!noCabe&&solapa(p,gola,['x','y'])) assert.ok(p.z+p.h<=gola.z+0.001,`${base}: ${p.nombre} llega a ${p.z+p.h}; gola en ${gola.z}`);
+      if(!noCabe) assert.ok(!solapa(p,gola,['x','y','z']),`${base}: ${p.nombre} choca con la gola`);
       assert.ok(p.z>=piso.z+piso.h-0.001,`${base}: ${p.nombre} atraviesa la base`);
     }
   }
@@ -363,4 +418,24 @@ test('BMW-1 ajusta el fondo hasta la cara superior variable del entrepaño fijo'
   assert.equal(usaAltoMicroondas('W'), false);
   assert.equal(usaAltoMicroondas('B'), false);
   for (const pref of variantes.filter(p => p.startsWith('BOMH-1'))) assert.equal(usaAltoMicroondas(pref), false);
+});
+
+test('BOMH: el fondo termina alineado con la cara superior del entrepaño fijo sin MW',()=>{
+  const variantes = ['BOMH-1','BOMH-1-FE','BOMH-1-SM','BOMH-1-SMG','BOMH-1-FE-SM','BOMH-1-FE-SMG'];
+  for (const pref of variantes) for (const espesor of [15, 18]) for (const hornoAltoMm of [381, 450, 500]) {
+    const { result, scene } = calcular(pref, espesor, 36, 'in', 24, { horno_alto: toInches(hornoAltoMm, 'mm') });
+    assert.equal(scene.avisos.filter(a=>/inválid|no finita/.test(a)).length, 0, `${pref}: ${scene.avisos.join('; ')}`);
+
+    const base = scene.paneles.find(p=>p.nombre==='base')!;
+    const fijo = scene.paneles.find(p=>p.nombre==='entrepano_fijo')!;
+    const fondo = scene.paneles.find(p=>p.nombre==='fondo')!;
+    const fondoPieza = result.piezas.find(p=>p.pieza==='fondo')!;
+    assert.ok(base && fijo && fondo && fondoPieza, `${pref}: piezas del fondo`);
+    cerca(fondo.z, base.z);
+    cerca(fondo.z, 0);
+    cerca(fondo.z + fondo.h, fijo.z + fijo.h);
+    cerca(fijo.z + fijo.h, 30 * 25.4 - 80 - hornoAltoMm);
+    cerca(fondoPieza.largoIn * 25.4, fijo.z + fijo.h - base.z);
+    assert.ok(fondo.y > 0, `${pref}: el fondo debe ir atrás (y=${fondo.y})`);
+  }
 });
