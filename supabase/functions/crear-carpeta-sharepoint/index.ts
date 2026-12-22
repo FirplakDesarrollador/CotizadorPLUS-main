@@ -23,7 +23,7 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
 
 function failCode(error: unknown): string {
   const message = error instanceof Error ? error.message : 'Error desconocido';
-  return message.replace(/[^\p{L}\p{N} .,():_-]/gu, '').slice(0, 250);
+  return message.replace(/[^\p{L}\p{N} .,():_/-]/gu, '').slice(0, 300);
 }
 
 Deno.serve(async (request: Request) => {
@@ -80,7 +80,13 @@ Deno.serve(async (request: Request) => {
     const siteId = Deno.env.get('SHAREPOINT_SITE_ID');
     const driveId = Deno.env.get('SHAREPOINT_DRIVE_ID');
     const parentFolderId = Deno.env.get('SHAREPOINT_FOLDER_ID');
-    if (!tenantId || !clientId || !clientSecret || !siteId || !driveId || !parentFolderId) throw new Error('Configuración Microsoft Graph incompleta.');
+    if (!tenantId || !clientId || !clientSecret || !siteId || !driveId || !parentFolderId) {
+      const faltantes = [
+        ['MS_TENANT_ID', tenantId], ['MS_CLIENT_ID', clientId], ['MS_CLIENT_SECRET', clientSecret],
+        ['SHAREPOINT_SITE_ID', siteId], ['SHAREPOINT_DRIVE_ID', driveId], ['SHAREPOINT_FOLDER_ID', parentFolderId],
+      ].filter(([, value]) => !value).map(([name]) => name);
+      throw new Error(`Configuración Microsoft Graph incompleta. Faltan: ${faltantes.join(', ')}.`);
+    }
     const folder = await crearJerarquiaSharePoint(
       { tenantId, clientId, clientSecret, siteId, driveId, parentFolderId }, user.email,
       { referencia: record.codigo, proyecto: record.nombre_proyecto, cliente: record.cliente },
@@ -108,6 +114,6 @@ Deno.serve(async (request: Request) => {
       }
     }
     console.error('Fallo en crear-carpeta-sharepoint', { operation: pipelineId || 'sin-id', error: safeError });
-    return jsonResponse(502, { ok: false, error: 'El registro se guardó, pero la carpeta SharePoint no quedó confirmada.' });
+    return jsonResponse(502, { ok: false, error: safeError || 'El registro se guardó, pero la carpeta SharePoint no quedó confirmada.' });
   }
 });

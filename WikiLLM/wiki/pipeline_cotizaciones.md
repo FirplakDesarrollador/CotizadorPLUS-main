@@ -250,6 +250,17 @@ identifica que falta la migración `0293` en ese backend y no intenta invocar la
 Edge Function.
 `link_documentos` y `adjunto_url` históricos permanecen en la base.
 
+La validación previa intenta `GET /sites/{site-id}/drives`. Si Graph responde
+403, la función comprueba `GET /drives/{drive-id}/items/{folder-id}` porque la
+creación usa `SHAREPOINT_DRIVE_ID` y `SHAREPOINT_FOLDER_ID`. Un `site-id` en
+forma de URL `https://tenant.sharepoint.com/sites/...` se normaliza a
+`hostname:/sites/...`. El aviso de Registro y el reintento muestran la causa
+sanitizada (HTTP y código Graph, variables faltantes o permiso insuficiente)
+sin secretos. Un 403 `accessDenied` indica que el registro de aplicación no
+tiene `Files.ReadWrite.All` o `Sites.ReadWrite.All` de aplicación con
+consentimiento de administrador, o `Sites.Selected` con escritura en el sitio.
+Tras cambiar la Edge Function hay que redesplegar `crear-carpeta-sharepoint`.
+
 ## Eliminación de oportunidades
 
 El final de la fila del Pipeline ofrece `Eliminar` al creador del registro y a
