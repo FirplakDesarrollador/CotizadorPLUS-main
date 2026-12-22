@@ -63,8 +63,9 @@ Deno.serve(async (request: Request) => {
     const eligibilityQuery = () => admin.from('cot_pipeline_sharepoint_operaciones')
       .select('pipeline_id,creado_por,estado,drive_item_id,carpeta_url')
       .eq('pipeline_id', pipelineId).maybeSingle();
-    let { data: eligibility, error: eligibilityError } = await eligibilityQuery();
-    if (eligibilityError) throw new Error('No fue posible consultar la operación SharePoint.');
+    const initialEligibility = await eligibilityQuery();
+    if (initialEligibility.error) throw new Error('No fue posible consultar la operación SharePoint.');
+    let eligibility = initialEligibility.data;
     if (eligibility && eligibility.creado_por !== operationOwnerId) return jsonResponse(409, { error: 'El registro no es elegible para crear carpeta.' });
     if (!eligibility) {
       // Historical Pipeline rows have no ledger entry. Authorized manual creation
