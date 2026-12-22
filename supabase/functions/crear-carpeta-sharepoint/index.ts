@@ -1,15 +1,10 @@
-// Deno resolves this npm: specifier at runtime; Node's TypeScript checker uses
-// the package types from node_modules for the matching API surface.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { crearJerarquiaSharePoint, validarUrlSharePoint } from '../_shared/sharepoint.ts';
+
 declare const Deno: {
   env: { get(name: string): string | undefined };
   serve(handler: (request: Request) => Response | Promise<Response>): void;
 };
-
-const supabaseModuleSpecifier = 'npm:@supabase/supabase-js@2';
-const { createClient } = await import(supabaseModuleSpecifier) as typeof import('@supabase/supabase-js');
-const sharepointModuleSpecifier = '../_shared/sharepoint.ts';
-const { crearJerarquiaSharePoint, validarUrlSharePoint } = await import(sharepointModuleSpecifier) as typeof import('../_shared/sharepoint');
-export {};
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

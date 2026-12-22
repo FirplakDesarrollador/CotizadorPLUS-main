@@ -260,6 +260,9 @@ sin secretos. Un 403 `accessDenied` indica que el registro de aplicación no
 tiene `Files.ReadWrite.All` o `Sites.ReadWrite.All` de aplicación con
 consentimiento de administrador, o `Sites.Selected` con escritura en el sitio.
 Tras cambiar la Edge Function hay que redesplegar `crear-carpeta-sharepoint`.
+El entrypoint usa imports estáticos (`npm:@supabase/supabase-js@2` y
+`../_shared/sharepoint.ts`). El runtime de Supabase no resuelve
+`await import(variable)` y el bundler no incluye el módulo compartido.
 
 ## Eliminación de oportunidades
 
