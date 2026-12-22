@@ -36,3 +36,20 @@ test('las tres piezas usan su material de 15 mm y se cuentan una sola vez con su
   }
   assert.equal(piezasConTableroGaveta(piezas,'B')[0].rol_tablero,'refuerzo');
 });
+
+test('BMW-1: Alto MW es obligatorio, salvo al recalcular una línea guardada sin él', async () => {
+  const catalogo = {
+    params: {}, tiposById: { t: { id: 't', pref: 'BMW-1', pref_imperial: 'BMW-1', pref_metrico: 'BMW-1', permite_agrupacion: true, margen_key: 'muebles', categoria: 'inferior', etiquetas_und: 0, usa_carton: false } },
+    piezasByTipoId: { t: ['frente', 'frente_gaveta'].map(nombre => ({ nombre, rol_tablero: 'frente', formula_cantidad: '1', formula_largo: 'L', formula_ancho: 'A', cantos: {} })) },
+    reglasByTipoId: {}, reglasGlobales: [], herrajesPlantByTipoId: {}, cantosByCalibre: {}, consumiblesBySelector: {}, herrajesByCode: {},
+    tablerosByCode: { C: { codigo: 'C', espesor_mm: 15, precio_m2: 100 } },
+  } as unknown as import('../src/lib/cotizar').CatalogoPrecompilado;
+  const input = { tipoId: 't', largo: 62, alto: 76.2, prof: 60.96, unidad: 'cm' as const, preset: { caja: 'C', refuerzo: 'C', frente: 'C', fondo: 'C' }, conHerrajes: false };
+  await assert.rejects(prepararCotizacion(input, catalogo), /Alto MW es obligatorio/);
+  await assert.rejects(prepararCotizacion({ ...input, altoMwHistorico: true, overrides: { MW: 100 } }, catalogo), /Alto MW debe dejar espacio/);
+  const { calc } = await prepararCotizacion({ ...input, altoMwHistorico: true }, catalogo);
+  // Cara inferior del fijo en la cota histórica: 224,93 - 7,5 mm.
+  const ancho = Object.fromEntries(calcularMueble(calc).piezas.map(p => [p.pieza, p.anchoIn * 25.4]));
+  assert.ok(Math.abs(ancho.frente_gaveta - (217.43 - 33.2)) < 0.01);
+  assert.ok(Math.abs(ancho.frente - (762 - 3.2 - 217.43)) < 0.01);
+});

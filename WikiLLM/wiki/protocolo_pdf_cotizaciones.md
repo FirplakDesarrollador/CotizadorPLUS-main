@@ -2,7 +2,7 @@
 
 ## Reglas obligatorias
 
-1. Todo artículo del botón **+ Agregar herrajes/otros** se presenta y se cuenta en **Herrajes / otros adicionales** del PDF. Incluye herrajes, tableros y cantos sueltos. Nunca pertenece al resumen de muebles ni a la programación de módulos. El origen se reconoce por `config.material`, incluso en líneas históricas sin marcador, y se persiste como `config.clasificacionPdf = herrajes_otros`.
+1. Todo artículo del botón **+ Agregar herrajes/otros** se presenta y se cuenta en **Herrajes / otros adicionales** del PDF. Incluye herrajes, tableros y cantos sueltos. Nunca pertenece a la programación de módulos; en el Resumen de la cotización su valor se suma a la fila de su área. El origen se reconoce por `config.material`, incluso en líneas históricas sin marcador, y se persiste como `config.clasificacionPdf = herrajes_otros`.
 2. Cantidad impresa = cantidad del material × cantidad de la línea × repeticiones del área. El precio persistido de la línea ya contiene las unidades de esa línea: solo se multiplica por repeticiones del área. Precio unitario del artículo = total / cantidad real. No se pierden cantidades fraccionarias.
 3. Total de la propuesta = muebles con sus herrajes incorporados + adicionales, una sola vez. Los herrajes del despiece siguen incluidos en el precio del módulo; su lista es informativa y no vuelve a cobrarlos. La clasificación del PDF no cambia el margen de catálogo de tableros o cantos sueltos.
 4. Si el nombre del área contiene **closet**, sin distinguir mayúsculas ni tildes, todos sus módulos, paneles, fillers y zócalos usan `materialesCloset`. Esta prioridad precede al prefijo del módulo (incluidos W y B). Las demás áreas siguen la familia de su tipología.

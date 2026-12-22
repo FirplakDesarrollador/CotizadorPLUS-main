@@ -114,15 +114,13 @@ export default async function ImprimirPage({ params, searchParams }: { params: P
     const herrajes = herrajesDeLaCotizacion(herrajesLineas, nombresHerrajes).map((h) => ({ ...h, descripcion: tx(h.descripcion) }));
 
     const scheduleMap = new Map<string, FirplakScheduleRow>();
-    const kitchenRows: FirplakKitchenRow[] = propuesta.muebles.filter(c => c.lineas.length > 0).map((cocina) => {
+    for (const cocina of propuesta.muebles) {
       const quantity = Number(cocina.cantidad ?? 1);
-      const unitUsd = cocina.lineas.reduce((sum, line) => sum + totalLineaPropuesta(line, 'USD'), 0);
-      // El mismo total en pesos, para cuando la cotizacion esta en COP: se toma el
-      // valor en COP de cada linea, no el USD por la TRM, que redondearia dos veces.
-      const unitCop = cocina.lineas.reduce((sum, line) => sum + totalLineaPropuesta(line, 'COP'), 0);
       for (const line of cocina.lineas) { const sku=line.codigo_modulo??line.pref??'SIN SKU'; const lineQuantity=Number(line.cantidad||0)*quantity; const current=scheduleMap.get(sku); if(current) current.quantity+=lineQuantity; else scheduleMap.set(sku,{sku,description:tx(line.descripcion_es),quantity:lineQuantity,grupo:grupoDeLinea(line.pref??line.codigo_modulo)}); }
-      return { name:cocina.nombre, quantity, unitUsd, totalUsd:unitUsd*quantity, unitCop, totalCop:unitCop*quantity };
-    });
+    }
+    // Cada área suma sus muebles y los herrajes/otros que se le agregaron, así las
+    // filas cuadran con el total. Los COP salen de cada línea, no del USD por la TRM.
+    const kitchenRows: FirplakKitchenRow[] = propuesta.resumenAreas.map(a => ({ name:a.nombre, quantity:a.cantidad, conAdicionales:a.conAdicionales, unitUsd:a.unitUsd, totalUsd:a.totalUsd, unitCop:a.unitCop, totalCop:a.totalCop }));
     return <FirplakPrintEditor initialData={{ id, projectName:cabecera.nombre||(en?'Untitled project':'Proyecto sin nombre'), builder:cabecera.cliente_nombre||'', buyer:cabecera.comprador_nombre||'', reference:referenciaCotizacion({id,codigo:cabecera.codigo}), totalUsd:propuesta.totalUsd + recargo.usd, totalCop:propuesta.totalCop + recargo.cop, moneda:monedaElegida, template, kitchens:kitchenRows, schedule:[...scheduleMap.values()].sort((a,b)=>a.sku.localeCompare(b.sku)), materiales, adicionales, mesones: propuesta.mesones, herrajes, idioma, logistica, entregasParciales, incluyeDdp }} />;
   }
   const mostrarSin = query.sinHerrajes !== '0'; const mostrarCon = query.conHerrajes !== '0'; const mostrarUsd = query.usd !== '0'; const mostrarCop = query.cop !== '0'; const trm = Number(cabecera.trm || 0);

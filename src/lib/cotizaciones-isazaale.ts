@@ -1,6 +1,6 @@
 import 'server-only';
-import { createClient } from '@/lib/supabase/server';
-import { cotizar, type CotizarInput } from '@/lib/cotizar';
+import { createClient } from './supabase/server';
+import { cotizar, type CotizarInput } from './cotizar';
 
 export type CotizacionHeader = {
   id: string; codigo: string | null; nombre: string | null;

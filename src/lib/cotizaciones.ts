@@ -1,5 +1,6 @@
 import 'server-only';
 import { validarManoPuerta, manoValida, requiereManoPuerta } from './mano-puerta';
+import { validarMedidasPiezas } from './medidas-piezas';
 import { cumpleReglaCantosDelgados } from './cantos';
 import { createClient } from '@/lib/supabase/server';
 import { cotizar, cotizarGrupo, cargarCatalogoPrecompilado, type CatalogoPrecompilado, type CotizarInput, type CotizarResult } from '@/lib/cotizar';
@@ -8,7 +9,7 @@ import {
   distribuirResiduoMoneda, redondearMoneda, precioUnitario,
   type SistemaMedida,
 } from '@/lib/module-groups';
-import { aplicarConfiguracionDbFe } from '@/lib/muebles';
+import { aplicarConfiguracionDbFe, usaAltoMicroondas } from '@/lib/muebles';
 import { exclusionesHerrajesProyecto, type HerrajesProyecto } from '@/lib/herrajes-proyecto';
 import { calcularMeson, catalogoInicialMesones, medidasMesonDesdeMuebles, mueblesParaMeson, parametrosParaMeson, type CatalogoMesones, type ConfiguracionMeson } from '@/lib/mesones';
 import { calcularPrecioMaterial, descripcionMaterial, grupoSeSaltaElMotor, type TipoMaterial } from '@/lib/materiales-linea';
@@ -366,6 +367,8 @@ export function inputDesdeLinea(linea: LineaPersistida): AgregarLineaInput {
     manoPuerta: manoValida(c.manoPuerta) ? c.manoPuerta : undefined,
     conFondo: c.conFondo !== false,
     preciosTableros: normalizarPreciosTableros(c.preciosTableros),
+    // Recalcular no puede fallar por un dato que no existía al guardar; agregar y editar sí lo exigen.
+    ...(usaAltoMicroondas(linea.pref) && !Number((c.overrides as Record<string, number> | null)?.MW) ? { altoMwHistorico: true } : {}),
   };
 }
 
@@ -545,7 +548,7 @@ export async function recalcularGrupo(
 
 export async function agregarLinea(cocinaId: string, input: AgregarLineaInput) {
   const sb = await createClient();
-  const variante = await resolverTipologiaFondo(sb, input);
+  const variante = await resolverTipologiaFondo(sb, { ...input, altoMwHistorico: undefined });
   const { data: cocina, error: ce } = await sb.from('cot_cocinas').select('id,cotizacion_id').eq('id', cocinaId).single();
   if (ce || !cocina) throw new Error('Cocina no encontrada');
   const cotizacionId = (cocina as { cotizacion_id: string }).cotizacion_id;
@@ -553,6 +556,7 @@ export async function agregarLinea(cocinaId: string, input: AgregarLineaInput) {
 
   const res = await cotizar({ ...inputResuelto, herrajesExcluidos: inputResuelto.herrajesExcluidosEfectivos ?? inputResuelto.herrajesExcluidos });
   validarManoPuerta(res.prefMueble, res.vars.n_puertas, inputResuelto.manoPuerta);
+  validarMedidasPiezas(res.piezas);
   const { count } = await sb.from('cot_cotizacion_lineas')
     .select('id', { count: 'exact', head: true }).eq('cocina_id', cocinaId);
 
@@ -589,7 +593,7 @@ export async function editarLinea(lineaId: string, input: AgregarLineaInput) {
 
 export async function editarLineaConDetalle(lineaId: string, input: AgregarLineaInput) {
   const sb = await createClient();
-  const variante = await resolverTipologiaFondo(sb, input);
+  const variante = await resolverTipologiaFondo(sb, { ...input, altoMwHistorico: undefined });
   const { data: linea, error: le } = await sb.from('cot_cotizacion_lineas').select('*').eq('id', lineaId).single();
   if (le || !linea) throw new Error('Línea no encontrada');
   const cotizacionId = (linea as { cotizacion_id: string }).cotizacion_id;
@@ -600,6 +604,7 @@ export async function editarLineaConDetalle(lineaId: string, input: AgregarLinea
   const inputCalculo = { ...inputResuelto, herrajesExcluidos: inputResuelto.herrajesExcluidosEfectivos ?? inputResuelto.herrajesExcluidos };
   const res = await cotizar(inputCalculo);
   validarManoPuerta(res.prefMueble, res.vars.n_puertas, inputResuelto.manoPuerta);
+  validarMedidasPiezas(res.piezas);
   let separar = false;
 
   if (grupoOriginalId) {

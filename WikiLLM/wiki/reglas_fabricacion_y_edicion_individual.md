@@ -33,6 +33,10 @@ El usuario decidió conservar inicialmente la agrupación y separar el mueble cu
 
 Un cambio compatible de frente o de herrajes sigue siendo individual dentro del grupo. La regla del motor que usa A1 para estructuras compartidas se conserva para los grupos que no se separan. La acción devuelve `desagrupado` y el editor muestra un aviso de separación y guardado; no anuncia éxito antes de terminar. Inputs inválidos se rechazan antes de crear grupos o actualizar líneas. `editarLinea` conserva su contrato anterior para otros consumidores.
 
+## Medidas que dejan piezas sin tamaño
+
+El motor recorta a 0 las medidas negativas. `validarMedidasPiezas` (`src/lib/medidas-piezas.ts`) impide agregar o editar un módulo si alguna pieza con cantidad mayor que 0 queda con largo o ancho 0, y lo rechaza antes de escribir. Caso de origen: dos WLD guardados con 0,35 cm de profundidad (2026-12-18), con entrepaños de ancho 0. Los recálculos masivos no se bloquean.
+
 ## Código de DB
 
 `codigoComercial` añade después del largo cada eje que difiera de su estándar: alto 30 pulgadas / 762 mm, profundidad 24 pulgadas / 609,6 mm. Se comparan medidas convertidas, independientemente; incluye todas las variantes DB del catálogo. En DB, 609 mm no se considera equivalente a 609,6 mm. El nombre conserva el sistema comercial métrico o imperial del proyecto aunque se capturen cm o mm. Ejemplo: `DB6578.7463.5-2S-SMG`. Las llamadas históricas incompletas sin profundidad conservan su etiqueta; los formularios y líneas persistidas siempre proporcionan los tres ejes.

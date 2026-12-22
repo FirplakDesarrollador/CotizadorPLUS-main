@@ -1,5 +1,5 @@
 'use server';
-import { cotizar, type CotizarInput, type CotizarResult } from '@/lib/cotizar';
+import { cotizar, type CotizarInput, type CotizarResult } from '../../lib/cotizar';
 
 export async function cotizarAction(input: CotizarInput): Promise<{ ok: true; result: CotizarResult } | { ok: false; error: string }> {
   try {

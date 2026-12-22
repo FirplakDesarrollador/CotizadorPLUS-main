@@ -1,12 +1,12 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { cotizarAction } from './actions';
-import type { CotizarResult } from '@/lib/cotizar';
-import GuideButton from '@/components/GuideButton';
-import Campo from '@/components/Campo';
-import Combobox from '@/components/Combobox';
-import { TIPS_COTIZADOR } from '@/lib/tooltips';
-import { DB_TIPOLOGIAS } from '@/lib/muebles';
+import type { CotizarResult } from '../../lib/cotizar';
+import GuideButton from '../../components/GuideButton';
+import Campo from '../../components/Campo';
+import Combobox from '../../components/Combobox';
+import { TIPS_COTIZADOR } from '../../lib/tooltips';
+import { DB_TIPOLOGIAS } from '../../lib/muebles';
 
 // Conversión exacta entre unidades vía milímetros.
 const TO_MM: Record<'in' | 'cm' | 'mm', number> = { in: 25.4, cm: 10, mm: 1 };

@@ -49,6 +49,8 @@ export type CotizarInput = {
   doorHand?: 'L' | 'R';
   conFondo?: boolean;
   preciosTableros?: PreciosTablerosCotizacion;
+  // Línea guardada antes de existir Alto MW: conserva el fijo en su cota histórica.
+  altoMwHistorico?: boolean;
 };
 
 export type CotizarResult = Breakdown & { trm: number; margen: number; prefMueble?: string };
@@ -297,7 +299,7 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
     }
   }
 
-  if (usaAltoMicroondas(tipo.pref)) {
+  if (usaAltoMicroondas(tipo.pref) && !(inp.altoMwHistorico && !Number(inp.overrides?.MW))) {
     const altoMw = Number(inp.overrides?.MW);
     if (!(Number.isFinite(altoMw) && altoMw > 0)) {
       throw new Error('Alto MW es obligatorio y debe ser mayor que cero.');

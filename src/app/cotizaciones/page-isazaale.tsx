@@ -1,9 +1,9 @@
 import Link from 'next/link';
-import { getUserAndRole } from '@/lib/auth';
-import { listarCotizaciones } from '@/lib/cotizaciones';
-import AppHeader from '@/components/AppHeader';
-import GuideButton from '@/components/GuideButton';
-import { getCotizadorData } from '@/lib/cotizar';
+import { getUserAndRole } from '../../lib/auth';
+import { listarCotizaciones } from '../../lib/cotizaciones';
+import AppHeader from '../../components/AppHeader';
+import GuideButton from '../../components/GuideButton';
+import { getCotizadorData } from '../../lib/cotizar';
 import NuevoCotizacionForm from './NuevoCotizacionForm';
 import CotizacionRowActions from './CotizacionRowActions';
 

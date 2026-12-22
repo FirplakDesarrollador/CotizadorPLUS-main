@@ -2,10 +2,10 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { agregarLineaAction, editarLineaAction } from '../actions';
-import Combobox from '@/components/Combobox';
-import Campo from '@/components/Campo';
-import { TIPS_COTIZADOR } from '@/lib/tooltips';
-import { DB_TIPOLOGIAS } from '@/lib/muebles';
+import Combobox from '../../../components/Combobox';
+import Campo from '../../../components/Campo';
+import { TIPS_COTIZADOR } from '../../../lib/tooltips';
+import { DB_TIPOLOGIAS } from '../../../lib/muebles';
 
 type Tipo = { id: string; pref: string; nombre_es: string | null };
 type Recargo = { id: string; cliente_nombre: string; recargo_pct: number };

@@ -3537,6 +3537,21 @@ Ritmo diario respetado, un solo plan de días, esquemas siempre cortables, cota 
 
 Se retiró la fila “Subtotal muebles con herrajes incorporados” de la plantilla FIRPLAK en español e inglés. Los totales no cambian. Ver [plantilla_propuesta_firplak.md](wiki/plantilla_propuesta_firplak.md).
 
+## [2026-12-18] update | No se guardan módulos con piezas sin tamaño
+
+Agregar o editar un módulo se rechaza si alguna pieza queda con medida 0. Ver [reglas_fabricacion_y_edicion_individual.md](wiki/reglas_fabricacion_y_edicion_individual.md).
+
+## [2026-12-18] update | BMW-1 sin Alto MW se recalcula y WLD de MALECÓN 72 corregidos
+
+Las líneas BMW-1 antiguas ya no fallan al recalcular. En MALECÓN 72 (Cocina Tipo XL) dos WLD pasaron de 0,35 a 35 cm de profundidad: USD 48,10 → 88,93 y 26,30 → 54,38 por unidad. Ver [bmw_1_hoja_real.md](wiki/bmw_1_hoja_real.md).
+
+## [2026-12-21] update | Copias de respaldo -isazaale sin alias @/
+
+`tsconfig.json` excluye `**/*-isazaale.*`, así que el editor abre esas copias sin `paths` y marcaba `Cannot find module '@/lib/...'`. Sus 13 archivos usan ahora rutas relativas. La app no los importa; no cambia nada en ejecución.
+
+## [2026-12-22] update | Resumen del PDF: herrajes/otros dentro de la fila de cada área
+
+Las filas por área suman sus herrajes/otros y cuadran con el total antes de IVA. Caso: Constructora A+C, $ 1.328.575 + $ 110.377 = $ 1.438.952. Ver [plantilla_propuesta_firplak.md](wiki/plantilla_propuesta_firplak.md).
 ## [2026-12-21] update | BOMH-1: frentes laterales del horno con largo = alto libre y ancho = (L - largo horno) / 2
 
 Se actualiza `frente_izq` y `frente_der` de todas las variantes `BOMH-1*` (base, FE, SM, SMG y SF) para que su largo visible sea `horno_alto` y su ancho visible `(L - horno_largo)/2`. En el motor quedan `formula_largo='(L-horno_largo)/2'`, `formula_ancho='horno_alto'`, `resta_largo=0`, `resta_ancho=0` e `intercambiar=false`; se elimina el tope `horno_alto <= A-(419.2/25.4)` y la fórmula `A-80/25.4-fijo_inferior_z-TR`. La visualización frontal dibuja ambos frentes simétricos con esas medidas y la migración `0287_bomh1_frentes_largo_horno_alto.sql` actualiza Supabase (16 piezas en 8 tipologías). Se actualizaron textos de ayuda, fixtures y pruebas. Ver [bomh_1_horno_parametrico.md](wiki/bomh_1_horno_parametrico.md) y [pc_bmw_bomh_sm_smg.md](wiki/pc_bmw_bomh_sm_smg.md).

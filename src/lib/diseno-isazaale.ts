@@ -1,5 +1,5 @@
 import 'server-only';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from './supabase/server';
 
 // ====== Editor de DISEÑO de muebles: piezas, reglas y herrajes por tipo ======
 

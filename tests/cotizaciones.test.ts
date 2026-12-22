@@ -172,6 +172,14 @@ test('reconstruir un módulo conserva activación y exclusiones de herrajes', ()
   assert.deepEqual(api.inputDesdeLinea({ ...linea, config: { conHerrajes: true, herrajesExcluidos: ['tornillo'] } }).herrajesExcluidos, ['tornillo']);
 });
 
+test('solo un BMW-1 guardado sin Alto MW se recalcula con la cota histórica', () => {
+  const linea = { id: 'l', cotizacion_id: 'q', cocina_id: 'a', grupo_id: 'g', posicion_grupo: 1,
+    tipo_mueble_id: 'b', pref: 'BMW-1-FE-SF', largo: 60, alto: 78, prof: 40, unidad_dim: 'cm' as const, cantidad: 1, config: { overrides: { gola: 0 } } };
+  assert.equal(api.inputDesdeLinea(linea).altoMwHistorico, true);
+  assert.equal(api.inputDesdeLinea({ ...linea, config: { overrides: { MW: 18 } } }).altoMwHistorico, undefined);
+  assert.equal(api.inputDesdeLinea({ ...linea, pref: 'W' }).altoMwHistorico, undefined);
+});
+
 test('sincronizar un resultado histórico con fondo delgado recalcula aunque el material no cambie', async () => {
   const previos = recalculos;
   Object.assign(catalogo.tablerosByCode, { C6: { espesor_mm: 6 } });

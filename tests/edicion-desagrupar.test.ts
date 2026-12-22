@@ -39,6 +39,7 @@ const catalogo = {
   tiposById: { tipo: { pref: 'BFD', pref_imperial: 'BFD', pref_metrico: 'BFD' } },
   tablerosByCode: Object.fromEntries(['A', 'B', 'F', 'F2'].map(codigo => [codigo, { espesor_mm: codigo.startsWith('F') ? 18 : 15 }])),
 };
+let piezasPrueba: Row[] = [];
 function resultado(input: { preset: Record<string, string> }) {
   const precio = input.preset.caja === 'B' ? 200 : 100;
   return { vars: {}, piezas: [], costoSinHerrajes: precio, costoHerrajes: 0, costoConHerrajes: precio, precioCop: precio, precioUsd: precio / 4000, precioConHerrajesCop: precio, precioConHerrajesUsd: precio / 4000, trm: 4000, margen: 0.6 };
@@ -52,7 +53,7 @@ loader._load = function(id, ...args) {
   if (name.includes('/lib/sin-fondo')) return { resolverTipologiaFondo: async (_sb: unknown, input: unknown) => input };
   if (name === '@/lib/cotizar' || name.endsWith('/lib/cotizar.ts')) return {
     cargarCatalogoPrecompilado: async () => catalogo,
-    cotizar: async (input: { largo: number; preset: Record<string, string> }) => { if (input.largo <= 0) throw new Error('Medida inválida'); return resultado(input); },
+    cotizar: async (input: { largo: number; preset: Record<string, string> }) => { if (input.largo <= 0) throw new Error('Medida inválida'); return { ...resultado(input), piezas: piezasPrueba }; },
     cotizarGrupo: async (inputs: Array<{ preset: Record<string, string> }>) => ({
       preparados: inputs.map(input => ({ prefMetrico: 'BFD', prefImperial: 'BFD', margen: 0.6, calc: { preset: input.preset, tablerosByCode: catalogo.tablerosByCode } })),
       lineas: inputs.map(resultado),
@@ -105,4 +106,18 @@ test('un input inválido se rechaza antes de separar o escribir el grupo', async
   const { input } = preparar(); const antes = structuredClone(db);
   await assert.rejects(api.editarLineaConDetalle('l2', { ...input, largo: 0 }), /Medida inválida/);
   assert.equal(escrituras, 0); assert.deepEqual(db, antes);
+});
+
+test('un módulo con piezas sin tamaño no se agrega ni se edita, y no escribe nada', async () => {
+  const { input } = preparar();
+  // WLD de 0,35 cm de profundidad: entrepaño de ancho 0, como quedó guardado en MALECÓN 72.
+  piezasPrueba = [{ pieza: 'lateral', cant: 2, largoIn: 26.56, anchoIn: 0.14 }, { pieza: 'entrepano_fijo', cant: 2, largoIn: 23.09, anchoIn: 0 }];
+  try {
+    await assert.rejects(api.editarLineaConDetalle('l2', { ...input, prof: 0.35 }), /piezas sin tamaño \(entrepano fijo\)/);
+    await assert.rejects(api.agregarLinea('a', { ...input, prof: 0.35 }), /piezas sin tamaño/);
+    assert.equal(escrituras, 0);
+    // Una pieza opcional con cantidad 0 sí puede quedar sin medida.
+    piezasPrueba = [{ pieza: 'fondo', cant: 0, largoIn: 0, anchoIn: 0 }];
+    await api.editarLineaConDetalle('l2', input);
+  } finally { piezasPrueba = []; }
 });
