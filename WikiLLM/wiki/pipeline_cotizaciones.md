@@ -189,10 +189,14 @@ regresiones de TypeScript, ESLint o tests y sin cambios de la línea base.
 
 ## Referencias y datos desconocidos: 2026-11-05
 
-La columna Código muestra exclusivamente la referencia de la cotización PLUS
-vinculada y abre `/cotizaciones/{id}`. Sin vínculo muestra un guion, sin inventar
-referencias. `referenciaCotizacion` comparte la prioridad de impresión: referencia
-CEMA, código guardado o primeros ocho caracteres del UUID en mayúsculas.
+La columna Referencia muestra el valor guardado en `cot_pipeline.codigo` para
+cotizaciones PLUS vinculadas y abre `/cotizaciones/{id}`. La referencia se fija
+al crear el registro o cotización: `YY` más consecutivo de tres cifras, o
+`YYPRBnn` para nombres que contienen prueba/pruebas. Las cotizaciones originadas
+en pipeline heredan el mismo valor y la impresión CEMA/FIRPLAK usa ese código.
+El contador se calcula en hora de Bogotá y no cambia referencias históricas al
+cambiar el año. La migración `0288_referencias_cotizacion.sql` asigna referencias
+a cotizaciones existentes y sincroniza las filas de pipeline vinculadas.
 El código histórico permanece en `codigo` y `origen_excel`, pero deja de ser
 editable y se elimina del prefijo del nombre cuando coincide exactamente.
 La búsqueda admite también la referencia PLUS; no cambia la cotización.

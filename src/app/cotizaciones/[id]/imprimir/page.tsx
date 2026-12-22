@@ -54,7 +54,7 @@ export default async function ImprimirPage({ params, searchParams }: { params: P
     const created = new Date(cabecera.created_at);
     const template: CemaTemplate = {
       ...stored,
-      quoteReference: stored.quoteReference || referenciaCotizacion({id,codigo:cabecera.codigo}),
+      quoteReference: referenciaCotizacion({id,codigo:cabecera.codigo}),
       proposalDate: stored.proposalDate || created.toISOString().slice(0, 10),
     };
     const scheduleMap = new Map<string, CemaScheduleRow>();

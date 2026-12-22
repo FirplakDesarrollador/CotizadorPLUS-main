@@ -1,7 +1,7 @@
 import type { Pieza, Regla } from './engine';
 import { toInches, type UnidadDim } from './engine';
 
-const FRENTES_HEREDADOS = new Set(['BLS', 'BLS-RS-SM', 'BOV', 'BOV-SF', 'CC', 'POD', 'UV', 'UDB', 'UVFD', 'USVFD', 'WLD', 'WER', 'WPC', 'BOMH-1', 'BOMH-1-FE', 'KF', 'SLOC', 'SB-SM', 'SBAS']);
+const FRENTES_HEREDADOS = new Set(['BLS', 'BLS-RS-SM', 'BOV', 'BOV-SF', 'CC', 'POD', 'UV', 'UDB', 'UVFD', 'USVFD', 'WLD', 'WER', 'WPC', 'BOMH-1', 'BOMH-1-FE', 'KF', 'SLOC', 'SB', 'SB-SM', 'SBAS']);
 
 /** Geometría de fabricación BOV, separada de la normalización histórica de ejes. */
 export function ajustarGeometriaBov<T extends Pieza>(piezas: readonly T[], pref: string): T[] {
@@ -28,7 +28,6 @@ export function ajustarGeometriaBov<T extends Pieza>(piezas: readonly T[], pref:
 /** Normaliza ejes geométricos; orientarPieza muestra después el alto del frente primero. */
 export function normalizarPlantillasFabricacion<T extends Pieza>(piezas: readonly T[], pref: string): T[] {
   const corregida = /^(?:PC(?:-MO)?-SMG?|(?:BMW|BOMH)-1(?:-FE)?-SMG?)(?:-SF)?$/.test(pref);
-  const bomh = /^BOMH-1(?:-FE)?-SMG?(?:-SF)?$/.test(pref);
   const base = piezas.find(p => p.nombre === 'base' || p.nombre === 'base_tapa');
   return piezas.map(original => {
     let p = original;
@@ -55,12 +54,28 @@ export function normalizarPlantillasFabricacion<T extends Pieza>(piezas: readonl
       visualizacion: { ...p.visualizacion, z: '0', confirmado: true,
         nota: 'Fondo inferior desde la base hasta la cara superior del entrepaño fijo.' },
     };
-    if (bomh && /^(frente_izq|frente_der)$/.test(p.nombre)) p = {
-      ...p, formula_ancho: 'A-80/25.4-fijo_inferior_z-TR', resta_ancho: 0,
-      visualizacion: { ...p.visualizacion, z: 'FI+TR', intercambiar: false },
-    };
     const esBmwMw = /^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref);
     const esBomhMw = /^BOMH-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref);
+    if (esBomhMw && /^(frente_izq|frente_der)$/.test(p.nombre)) p = {
+      ...p, formula_largo: '(L-horno_largo)/2', formula_ancho: 'horno_alto',
+      resta_largo: 0, resta_ancho: 0,
+      visualizacion: {
+        ...p.visualizacion, x: p.nombre === 'frente_izq' ? 'TC' : 'L-TC-W',
+        y: '0', plano: 'XZ', funcion: 'frente', intercambiar: false,
+        z: 'MW > 0 ? A-80-MW : FI+TR',
+        nota: 'Frente lateral del horno: largo igual al alto libre del horno y ancho (L - largo del horno) / 2; queda entre el entrepaño fijo y el refuerzo delantero.',
+        confirmado: true,
+      },
+    };
+    if (esBomhMw && p.nombre === 'frente_gaveta' && !/-SMG?(?:-SF)?$/.test(pref)) p = {
+      ...p, formula_ancho: 'A-80/25.4-TR-horno_alto', resta_ancho: 0,
+    };
+    if (esBomhMw && p.nombre === 'entrepano_fijo') p = {
+      ...p, visualizacion: {
+        ...p.visualizacion, y: '0', z: 'MW > 0 ? A-80-TR-MW : FI', confirmado: true,
+        nota: 'Entrepaño fijo con profundidad de base, detrás de los frentes; su posición sigue el alto libre del horno (horno_alto).',
+      },
+    };
     if (esBmwMw && p.nombre === 'frente_gaveta') p = {
       ...p, formula_largo: 'L-RV',
       // Del borde inferior del fijo, 30 mm de construcción, hasta 3,2 mm
@@ -86,24 +101,26 @@ export function normalizarPlantillasFabricacion<T extends Pieza>(piezas: readonl
         visualizacion: { ...p.visualizacion, y: '0', z: 'FI', confirmado: true,
         nota: 'El entrepaño fijo se desplaza con el claro Alto MW y queda entre ambos frentes.' },
     };
-    if (esBomhMw && p.nombre === 'entrepano_fijo') {
-      const legacyZ = p.visualizacion?.z ?? (esBomhMw ? '332.8' : '224.93-H/2');
-      const topRefMm = esBomhMw ? '80' : 'TR';
+    if (esBomhMw && p.nombre === 'fondo') {
       p = {
         ...p,
-        visualizacion: { ...p.visualizacion, y: '0', z: `MW > 0 ? A-${topRefMm}-TR-MW : (${legacyZ})`, confirmado: true,
-          nota: 'Entrepaño fijo con profundidad de base, al frente detrás de los frentes; cara superior al final del claro Alto MW.' },
-      };
-    }
-    if (esBomhMw && p.nombre === 'fondo') {
-      const topRefIn = '80/25.4';
-      p = {
-        ...p, formula_largo: `MW > 0 ? A-${topRefIn}-MW : (${p.formula_largo})`,
+        // La cara superior del fondo coincide con la cara superior del
+        // entrepaño fijo: A - 80 - horno_alto (con MW > 0, A - 80 - MW).
+        formula_largo: 'MW > 0 ? A-80/25.4-MW : A-80/25.4-horno_alto',
+        resta_largo: 0,
         visualizacion: { ...p.visualizacion, z: '0', confirmado: true,
-          nota: 'Fondo inferior desde la cara inferior de la base hasta la cara superior del entrepaño fijo.' },
+          nota: 'Fondo inferior desde la cara inferior de la base hasta la cara superior variable del entrepaño fijo (horno_alto o claro MW).' },
       };
     }
-    if (/^BOMH-1-SMG?(?:-SF)?$/.test(pref) && p.nombre === 'trasero_gaveta') p = { ...p, formula_ancho: '68/25.4', resta_ancho: 0 };
+    if (/^BOMH-1(?:-SMG?)?(?:-SF)?$/i.test(pref) && p.nombre === 'trasero_gaveta') {
+      // La altura del trasero de cajón sigue al frente real: por debajo de
+      // 180 mm la gaveta es baja (68 mm); desde 180 mm conserva el trasero
+      // alto de 183 mm. Las variantes FE tienen su propia regla.
+      const frente = /-SMG?(?:-SF)?$/i.test(pref)
+        ? 'fijo_inferior_z-30/25.4-3.2/25.4'
+        : 'A-80/25.4-TR-horno_alto';
+      p = { ...p, formula_ancho: `(${frente})<180/25.4 ? 68/25.4 : 183/25.4`, resta_ancho: 0 };
+    }
     const carcasa = (/^base(?:_|$)/.test(p.nombre) && !/^base_gaveta(?:_|$)/.test(p.nombre))
       || /^tapa(?:_|$)/.test(p.nombre) || /refuerzo|gola/.test(p.nombre)
       || (pref === 'TW-MO' && p.nombre === 'entrepano_fijo');
@@ -124,6 +141,21 @@ export function normalizarReglasPuertas<T extends Regla>(reglas: readonly T[]): 
  */
 export function normalizarReglasFabricacion<T extends Regla>(reglas: readonly T[], pref: string): T[] {
   const normalizadas = normalizarReglasPuertas(reglas);
+  if (/^BOMH-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref)) {
+    const valor = 'A-80/25.4-TR-horno_alto';
+    const resultado: T[] = [];
+    const vistas = new Set<string>();
+    for (const regla of normalizadas) {
+      if (regla.variable === 'fijo_inferior_z' || regla.variable === 'fijo_superior_z') {
+        resultado.push({ ...regla, condicion: 'true', valor, prioridad: 1 });
+        vistas.add(regla.variable);
+      } else resultado.push(regla);
+    }
+    for (const variable of ['fijo_superior_z', 'fijo_inferior_z']) {
+      if (!vistas.has(variable)) resultado.push({ variable, condicion: 'true', valor, prioridad: 1, tipo_mueble_id: null } as T);
+    }
+    return resultado;
+  }
   if (!/^BMW-1(?:-FE)?(?:-SMG?)?(?:-SF)?$/i.test(pref)) return normalizadas;
   const valor = 'MW > 0 ? A-1.5*TR-MW-TR/2 : 224.93/25.4-TR/2';
   const resultado: T[] = [];

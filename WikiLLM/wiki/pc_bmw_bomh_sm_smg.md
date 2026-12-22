@@ -7,7 +7,10 @@ crean doce copias: sufijos SM y SMG de PC, PC-MO, BMW-1, BMW-1-FE, BOMH-1 y
 BOMH-1-FE. Se copian filas completas de piezas, reglas y herrajes; solo se
 retiran las manijas y se aplican los cambios de encuentro entre niveles.
 Las correcciones posteriores de fijos, cajas FE y frentes superiores BOMH se
-describen en la sección de la migración 0263; prevalecen sobre las copias iniciales.
+describen en la sección de la migración 0263; los frentes laterales del horno
+BOMH se actualizan en la migración 0287, la visualización de frentes/entrepaño
+más el trasero dinámico en la 0290 y el fondo alineado al entrepaño fijo en la
+0291. Todas prevalecen sobre las copias iniciales.
 
 PCFD-MO y PCFD-MO-SF se renombran PC-MO y PC-MO-SF conservando IDs.
 BBL y BBL-SF quedan inactivas. El catálogo compartido por Simulador y
@@ -46,9 +49,12 @@ conservan la distribución original de un móvil superior y dos inferiores.
 
 ## Gavetas y límite físico
 
-El montaje BMW/BOMH SM baja la caja de gaveta completa solo cuando hace falta
-para caber bajo la gola; nunca cambia sus cortes ni mueve la parte superior.
-La bajada se limita a la cara superior de la base. En BMW-1-FE-SM con caja y
+El montaje BMW/BOMH SM baja la caja de gaveta completa solo cuando algún cuerpo
+comparte la planta de la gola (franja frontal `y=0..80 mm`) y hace falta para
+caber bajo ella; nunca cambia sus cortes ni mueve la parte superior. La bajada
+se limita a la cara superior de la base. En BOMH-1-SM sin FE el trasero de
+183 mm queda en la parte posterior (`y≈487 mm`), fuera de la planta de la gola,
+por lo que no colisiona con ella ni se desplaza. En BMW-1-FE-SM con caja y
 refuerzo de 18 mm, el lateral FE de 100 mm no cabe por aproximadamente 0,07 mm:
 la cara inferior de la gola queda en 117,93 mm y la base termina en 18 mm.
 El simulador muestra un aviso de fabricación; no se recorta silenciosamente
@@ -101,11 +107,32 @@ no está disponible. No implican despliegue remoto ni fabricación física.
   trasero de 80 mm. Las anchuras de trasero y contraparche siguen el descuento
   DB-FE de dos espesores de caja, 26 mm de rieles y dos espesores de lateral.
   El frente exterior conserva el encuentro a 30 mm bajo el fijo.
-- BOMH sin FE: trasero de 68 mm para la gaveta pequeña Tandem.
-- BOMH: los frentes laterales superiores parten de la cara superior del fijo
-  (`FI+TR`) y terminan bajo el refuerzo superior (`A−80 mm`). Su altura es
-  `A−80/25.4−fijo_inferior_z−TR` en pulgadas, sin el antiguo límite que dejaba
-  el frente corto. El refuerzo superior mantiene su posición.
+- BOMH sin FE (incluidas SM, SMG y SF): `trasero_gaveta` sigue la altura de
+  `frente_gaveta`: si el frente queda por debajo de 180 mm mide 68 mm; desde
+  180 mm usa 183 mm. En BOMH sin SM la fórmula es
+  `(A-80/25.4-TR-horno_alto)<180/25.4 ? 68/25.4 : 183/25.4`; en SM/SMG,
+  `(fijo_inferior_z-30/25.4-3.2/25.4)<180/25.4 ? 68/25.4 : 183/25.4`. Las
+  variantes FE conservan su `trasero_gaveta_grande` y quedan excluidas. La
+  migración `0290_bomh_visualizacion_y_trasero_gaveta.sql` persiste la regla.
+- BOMH (todas las variantes, incluidas SM, SMG y SF): `frente_izq` y
+  `frente_der` toman como largo visible `horno_alto` y como ancho visible
+  `(L - horno_largo) / 2`. En el motor se guardan con
+  `formula_largo='(L-horno_largo)/2'`, `formula_ancho='horno_alto'`,
+  `resta_largo=0`, `resta_ancho=0` e `intercambiar=false`; la visualización
+  frontal los dibuja simétricos con ancho `(L - horno_largo) / 2` y alto
+  `horno_alto`. Las variantes SM/SMG parten de la cara superior del fijo
+  (`FI+TR`), con `z = MW > 0 ? A-80-MW : FI+TR`; el entrepaño fijo usa
+  `z = MW > 0 ? A-80-TR-MW : FI` y `y=0`. La migración
+  `0287_bomh1_frentes_largo_horno_alto.sql` reemplaza la fórmula anterior de
+  0263 (`A−80/25.4−fijo_inferior_z−TR`) y la
+  `0290_bomh_visualizacion_y_trasero_gaveta.sql` fija estas coordenadas. El
+  refuerzo superior mantiene su posición.
+- BOMH (todas las variantes con fila `fondo`, es decir sin SF): el `fondo`
+  arranca en `z = 0` y su cara superior coincide con la del `entrepano_fijo`
+  (`FI + TR = A - 80 - horno_alto` sin MW; `A - 80 - MW` con MW). Su fórmula es
+  `MW > 0 ? A-80/25.4-MW : A-80/25.4-horno_alto`, persistida por
+  `0291_bomh_fondo_hasta_entrepano_fijo.sql` y reforzada en
+  `normalizarPlantillasFabricacion`.
 - `contornoLateral` conserva la esquina frontal superior cuando el recorte es
   intermedio: desaparece la arista diagonal, sin rellenar el mecanizado 27×73.
   Los mecanizados que sí abren por arriba siguen quitando esa esquina.

@@ -3518,6 +3518,9 @@ El campo Máquina pasa a ser un selector de Huahua HP280, Holz-Her TECTRA 6120P 
 
 Cada máquina guarda fases de corte (2 a su máximo), dirección del primer corte, refilado por lado y refilados de 2.ª y 3.ª fase. El motor, la secuencia de cortes, la lista y el Excel los usan. Ver [seccionadoras.md](wiki/seccionadoras.md).
 
+## [2026-12-18] update | SB sin gola ni refuerzo horizontal
+
+Se agrega la migración `0286_sb_sin_gola.sql`, que crea la tipología `SB` como copia del estado vigente de `SB-SM` (sin tocar `SB-SM`): retira `gola_madera` y `refuerzo_horizontal`, deja 7 piezas y fija la puerta en `A-4.8189-RV` (3,2 mm bajo el frente falso) con ejes normalizados. Conserva reglas, herrajes, agrupación y ausencia de manijas de `SB-SM`. Se agrega `SB` a `FRENTES_HEREDADOS` y la prueba `tests/sb-sin-gola.test.ts`. La migración fue aplicada en Supabase y verificada en vivo: 7 piezas, 8 reglas y 3 herrajes, con paridad de reglas y herrajes respecto a SB-SM. Ver [sb_sin_gola.md](wiki/sb_sin_gola.md).
 ## [2026-12-16] update | Programas de corte para las seccionadoras
 
 El optimizador descarga un programa por material y por día para la seccionadora activa: PTX en las tres y, además, WinCut en la SCM. Pendiente de validar en máquina. Ver [programas_corte.md](wiki/programas_corte.md).
@@ -3549,3 +3552,55 @@ Las líneas BMW-1 antiguas ya no fallan al recalcular. En MALECÓN 72 (Cocina Ti
 ## [2026-12-22] update | Resumen del PDF: herrajes/otros dentro de la fila de cada área
 
 Las filas por área suman sus herrajes/otros y cuadran con el total antes de IVA. Caso: Constructora A+C, $ 1.328.575 + $ 110.377 = $ 1.438.952. Ver [plantilla_propuesta_firplak.md](wiki/plantilla_propuesta_firplak.md).
+## [2026-12-21] update | BOMH-1: frentes laterales del horno con largo = alto libre y ancho = (L - largo horno) / 2
+
+Se actualiza `frente_izq` y `frente_der` de todas las variantes `BOMH-1*` (base, FE, SM, SMG y SF) para que su largo visible sea `horno_alto` y su ancho visible `(L - horno_largo)/2`. En el motor quedan `formula_largo='(L-horno_largo)/2'`, `formula_ancho='horno_alto'`, `resta_largo=0`, `resta_ancho=0` e `intercambiar=false`; se elimina el tope `horno_alto <= A-(419.2/25.4)` y la fórmula `A-80/25.4-fijo_inferior_z-TR`. La visualización frontal dibuja ambos frentes simétricos con esas medidas y la migración `0287_bomh1_frentes_largo_horno_alto.sql` actualiza Supabase (16 piezas en 8 tipologías). Se actualizaron textos de ayuda, fixtures y pruebas. Ver [bomh_1_horno_parametrico.md](wiki/bomh_1_horno_parametrico.md) y [pc_bmw_bomh_sm_smg.md](wiki/pc_bmw_bomh_sm_smg.md).
+
+## [2026-12-21] update | Referencias persistentes para cotizaciones y pipeline
+
+La migración `0288_referencias_cotizacion.sql` asigna referencias `YYNNN` a
+cotizaciones y oportunidades nuevas, `YYPRBNN` a registros de prueba, sincroniza
+el pipeline vinculado y fija la referencia impresa de ambas plantillas. Las
+referencias existentes permanecen estables al cambiar el año. Ver
+[pipeline_cotizaciones.md](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-21] update | SVFDH sin patas ni tornillos; SVFDH-SMG sin patas, tornillos ni manijas
+
+La migración idempotente `0289_svfdh_sin_patas_tornillos_manijas.sql` retira `PATA10AJUST` y `TORNILLO858` de `SVFDH`, `SVFDH-SF`, `SVFDH-SMG` y `SVFDH-SMG-SF`, y retira también `MANIJA415` de `SVFDH-SMG` y `SVFDH-SMG-SF`; las cuatro conservan `BISAGRAPAR` y las variantes sin SMG conservan la manija. Las cotizaciones existentes se actualizaron con `scripts/reparar-svfdh-herrajes.ts --apply` (respaldo, retiro quirúrgico del `breakdown`, ajuste de precios con `margenHerraje` y recálculo de totales por grupo, cocina y cotización): 27 líneas en 5 cotizaciones y 24 grupos, sin tocar otras tipologías ni versiones históricas. Se agrega `tests/svfdh-herrajes.test.ts`. Ver [svfdh.md](wiki/svfdh.md).
+
+## [2026-12-21] update | BOMH: altura de gaveta vinculada al claro del horno
+
+En BOMH-1 y sus variantes, el refuerzo delantero conserva 80 mm y la altura
+disponible restante mueve el entrepano fijo y ajusta el frente de gaveta segun horno_alto.
+La migracion 0289_bomh_gaveta_ajustada_al_horno.sql persiste las cotas para todas las variantes. Ver
+[bomh_1_horno_parametrico.md](wiki/bomh_1_horno_parametrico.md).
+
+## [2026-12-21] update | BOMH: frentes entre entrepaño y refuerzo, entrepaño móvil y trasero dinámico
+
+`frente_izq` y `frente_der` quedan con `x=TC` / `x=L-TC-W`, `y=0` y
+`z = MW > 0 ? A-80-MW : FI+TR` (entre la cara superior de `entrepano_fijo` y la
+cara inferior de `refuerzo_delantero`); el entrepaño usa
+`z = MW > 0 ? A-80-TR-MW : FI` e `y=0` y sigue `horno_alto`. En BOMH sin FE,
+`trasero_gaveta` usa 68 mm si `frente_gaveta` mide menos de 180 mm y 183 mm en
+caso contrario; FE conserva su regla propia. En el montaje SM solo se baja la
+caja si un cuerpo comparte la planta de la gola, de modo que el trasero BOMH
+de 183 mm en la parte posterior no genera aviso falso. La migración
+`0290_bomh_visualizacion_y_trasero_gaveta.sql` fue aplicada en Supabase. No
+cambian las plantillas PDF ni los importes persistidos; no se recalcularon
+cotizaciones existentes. Ver
+[bomh_1_horno_parametrico.md](wiki/bomh_1_horno_parametrico.md) y
+[pc_bmw_bomh_sm_smg.md](wiki/pc_bmw_bomh_sm_smg.md).
+
+## [2026-12-21] update | BOMH: fondo alineado con la cara superior del entrepaño fijo
+
+En `BOMH-1` y todas sus variantes con fila `fondo`, el fondo arranca en la base
+(`z=0`) y termina en la cara superior del `entrepano_fijo`. La fórmula pasa a
+`MW > 0 ? A-80/25.4-MW : A-80/25.4-horno_alto`, sustituyendo la cota histórica
+de 332,8 mm cuando no hay MW; la visualización mantiene `z=0`,
+`intercambiar=true` y plano `XZ`, de modo que la altura del panel coincide con
+`FI + TR`. Se añadió la migración `0291_bomh_fondo_hasta_entrepano_fijo.sql`
+(aplicada en Supabase), se actualizaron fixtures y pruebas BOMH con distintos
+`horno_alto` y espesores, y se verificó la normalización idempotente. No cambian
+plantillas PDF, importes persistidos ni cotizaciones existentes. Ver
+[bomh_1_horno_parametrico.md](wiki/bomh_1_horno_parametrico.md) y
+[pc_bmw_bomh_sm_smg.md](wiki/pc_bmw_bomh_sm_smg.md).
