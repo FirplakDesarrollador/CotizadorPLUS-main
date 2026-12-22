@@ -1,15 +1,10 @@
-// Deno resolves this npm: specifier at runtime; Node's TypeScript checker uses
-// the package types from node_modules for the matching API surface.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { crearJerarquiaSharePoint, validarUrlSharePoint } from '../_shared/sharepoint.ts';
+
 declare const Deno: {
   env: { get(name: string): string | undefined };
   serve(handler: (request: Request) => Response | Promise<Response>): void;
 };
-
-const supabaseModuleSpecifier = 'npm:@supabase/supabase-js@2';
-const { createClient } = await import(supabaseModuleSpecifier) as typeof import('@supabase/supabase-js');
-const sharepointModuleSpecifier = '../_shared/sharepoint.ts';
-const { crearJerarquiaSharePoint, validarUrlSharePoint } = await import(sharepointModuleSpecifier) as typeof import('../_shared/sharepoint');
-export {};
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,7 +18,7 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
 
 function failCode(error: unknown): string {
   const message = error instanceof Error ? error.message : 'Error desconocido';
-  return message.replace(/[^\p{L}\p{N} .,():_-]/gu, '').slice(0, 250);
+  return message.replace(/[^\p{L}\p{N} .,():_/-]/gu, '').slice(0, 300);
 }
 
 Deno.serve(async (request: Request) => {
@@ -46,13 +41,9 @@ Deno.serve(async (request: Request) => {
   try {
     const { data: { user }, error: authError } = await authClient.auth.getUser(token);
     if (authError || !user || !user.email || !user.email_confirmed_at) return jsonResponse(401, { error: 'Se requiere un usuario autenticado con correo verificado.' });
-    const body = await request.json().catch(() => null) as { pipelineId?: unknown; ubicacion?: unknown } | null;
+    const body = await request.json().catch(() => null) as { pipelineId?: unknown } | null;
     pipelineId = typeof body?.pipelineId === 'string' ? body.pipelineId : '';
     if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(pipelineId)) return jsonResponse(400, { error: 'Identificador de registro inválido.' });
-    if (body?.ubicacion !== undefined && body.ubicacion !== 'raiz' && body.ubicacion !== 'correo') {
-      return jsonResponse(400, { error: 'Ubicación de carpeta inválida.' });
-    }
-    const ubicacion = body?.ubicacion === 'raiz' ? 'raiz' : 'correo';
 
     const { data: record, error: recordError } = await admin.from('cot_pipeline')
       .select('id,codigo,nombre_proyecto,cliente,creado_por,link_carpeta_sharepoint')
@@ -88,13 +79,6 @@ Deno.serve(async (request: Request) => {
       eligibility = reread.data;
     }
 
-    let ownerEmail = user.email;
-    if (operationOwnerId !== user.id) {
-      const { data: owner, error: ownerError } = await admin.auth.admin.getUserById(operationOwnerId);
-      if (ownerError) throw new Error('No fue posible consultar el correo del propietario.');
-      if (owner.user?.email) ownerEmail = owner.user.email;
-    }
-
     const { data: claimRows, error: claimError } = await admin.rpc('cot_claim_pipeline_sharepoint', { p_pipeline_id: pipelineId, p_owner: operationOwnerId });
     if (claimError) throw new Error('No fue posible reclamar la operación SharePoint.');
     const claim = Array.isArray(claimRows) ? claimRows[0] : null;
@@ -116,11 +100,17 @@ Deno.serve(async (request: Request) => {
     const siteId = Deno.env.get('SHAREPOINT_SITE_ID');
     const driveId = Deno.env.get('SHAREPOINT_DRIVE_ID');
     const parentFolderId = Deno.env.get('SHAREPOINT_FOLDER_ID');
-    if (!tenantId || !clientId || !clientSecret || !siteId || !driveId || !parentFolderId) throw new Error('Configuración Microsoft Graph incompleta.');
+    if (!tenantId || !clientId || !clientSecret || !siteId || !driveId || !parentFolderId) {
+      const faltantes = [
+        ['MS_TENANT_ID', tenantId], ['MS_CLIENT_ID', clientId], ['MS_CLIENT_SECRET', clientSecret],
+        ['SHAREPOINT_SITE_ID', siteId], ['SHAREPOINT_DRIVE_ID', driveId], ['SHAREPOINT_FOLDER_ID', parentFolderId],
+      ].filter(([, value]) => !value).map(([name]) => name);
+      throw new Error(`Configuración Microsoft Graph incompleta. Faltan: ${faltantes.join(', ')}.`);
+    }
     const folder = await crearJerarquiaSharePoint(
-      { tenantId, clientId, clientSecret, siteId, driveId, parentFolderId }, ownerEmail,
+      { tenantId, clientId, clientSecret, siteId, driveId, parentFolderId }, user.email,
       { referencia: record.codigo, proyecto: record.nombre_proyecto, cliente: record.cliente },
-      fetch, claim.drive_item_id ?? null, { usarCarpetaCorreo: ubicacion === 'correo' },
+      fetch, claim.drive_item_id ?? null,
     );
     if (!folder.id || !validarUrlSharePoint(folder.webUrl)) throw new Error('Microsoft Graph no devolvió una URL válida.');
     const { error: itemError } = await admin.rpc('cot_record_pipeline_sharepoint_item', {
@@ -144,6 +134,6 @@ Deno.serve(async (request: Request) => {
       }
     }
     console.error('Fallo en crear-carpeta-sharepoint', { operation: pipelineId || 'sin-id', error: safeError });
-    return jsonResponse(502, { ok: false, error: `No se pudo crear la carpeta SharePoint: ${safeError}` });
+    return jsonResponse(502, { ok: false, error: safeError ? `No se pudo crear la carpeta SharePoint: ${safeError}` : 'No se pudo crear la carpeta SharePoint.' });
   }
 });

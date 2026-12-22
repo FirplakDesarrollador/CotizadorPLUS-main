@@ -8,6 +8,7 @@ import { CAMPOS_EXTRA_PIPELINE, NUMEROS_PIPELINE } from '@/lib/pipeline';
 import { fechaBogota } from '@/lib/dashboard-cotizaciones';
 import { ESTADOS_COTIZACION } from '@/lib/pipeline-estados';
 import { notificarAdminsEnDesarrollo } from '@/lib/notificar-en-desarrollo';
+import { avisoCarpetaSharePointPendiente, mensajeFalloCarpetaSharePoint } from '@/lib/sharepoint-carpeta';
 export async function registrarPipelineAction(_prev: unknown, form: FormData): Promise<{ ok: boolean; error?: string; id?: string; sharepointWarning?: string }> {
   try {
     const { user } = await getUserAndRole();
@@ -40,7 +41,9 @@ export async function registrarPipelineAction(_prev: unknown, form: FormData): P
         body: { pipelineId: data.id },
       });
       if (!folderError && folderResult?.ok === true) { sharepointWarning = undefined; break; }
-      sharepointWarning = 'El registro se guardó, pero la carpeta SharePoint sigue pendiente. Puedes reintentar aquí.';
+      const causa = await mensajeFalloCarpetaSharePoint(folderResult, folderError);
+      console.error('Carpeta SharePoint pendiente', { pipelineId: data.id, causa });
+      sharepointWarning = avisoCarpetaSharePointPendiente(causa);
     }
     revalidatePath('/cotizaciones');
     return { ok: true, id: data.id, sharepointWarning };
@@ -53,7 +56,11 @@ export async function reintentarCarpetaPipelineAction(id: string): Promise<{ ok:
     if (!user) throw new Error('No autenticado.');
     const sb = await createClient();
     const { data, error } = await sb.functions.invoke('crear-carpeta-sharepoint', { body: { pipelineId: id } });
-    if (error || data?.ok !== true) throw new Error('La carpeta sigue pendiente. Puedes volver a intentar más tarde.');
+    if (error || data?.ok !== true) {
+      const causa = await mensajeFalloCarpetaSharePoint(data, error);
+      console.error('Reintento de carpeta SharePoint falló', { pipelineId: id, causa });
+      throw new Error(`La carpeta sigue pendiente: ${causa}`);
+    }
     revalidatePath('/cotizaciones');
     return { ok: true, url: typeof data.url === 'string' ? data.url : undefined };
   } catch (e) {
@@ -66,22 +73,10 @@ export async function crearCarpetaPipelineAction(id: string): Promise<{ ok: bool
     const { user } = await getUserAndRole();
     if (!user) throw new Error('No autenticado.');
     const sb = await createClient();
-    const { data, error } = await sb.functions.invoke('crear-carpeta-sharepoint', { body: { pipelineId: id, ubicacion: 'raiz' } });
-    let detail = '';
-    if (error) {
-      const context = (error as { context?: unknown }).context;
-      if (context && typeof (context as { json?: unknown }).json === 'function') {
-        try {
-          const body = await (context as Response).json() as { error?: unknown } | null;
-          if (typeof body?.error === 'string') detail = body.error.slice(0, 300);
-        } catch {
-          // La respuesta de error no trae JSON; se usa el mensaje genérico.
-        }
-      }
-    }
+    const { data, error } = await sb.functions.invoke('crear-carpeta-sharepoint', { body: { pipelineId: id } });
     const url = typeof data?.url === 'string' ? data.url : '';
     if (error || data?.ok !== true || !/^https:\/\/[^\s]+$/i.test(url)) {
-      throw new Error(detail || (data?.ok !== true && typeof data?.error === 'string' ? data.error : '') || 'No se pudo crear la carpeta SharePoint.');
+      throw new Error(await mensajeFalloCarpetaSharePoint(data, error));
     }
     revalidatePath('/cotizaciones');
     return { ok: true, url };

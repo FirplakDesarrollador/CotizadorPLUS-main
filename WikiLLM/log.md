@@ -3649,4 +3649,16 @@ Se auditaron los 454 registros de `cot_pipeline`: además de 26104, se detectaro
 
 ## [2026-12-22] update | Botón Crear y Abrir carpeta en Pipeline
 
-La columna `Carpeta SharePoint` del Pipeline muestra un botón `Crear` cuando el registro no tiene enlace y un botón `Abrir carpeta` para todos los enlaces existentes; al crear, la celda cambia a `Abrir carpeta` sin abrir el modal de detalle. La Server Action `crearCarpetaPipelineAction` invoca la Edge Function `crear-carpeta-sharepoint` con `ubicacion: 'raiz'` para crear la carpeta directamente bajo `SHAREPOINT_FOLDER_ID` (`Proyectos Exterior`); la Edge autoriza propietario o admin, es idempotente con enlaces existentes y habilita perezosamente el ledger de operaciones para registros históricos. El alta CEFI conserva la jerarquía `Proyectos Exterior / correo / carpeta`. Pruebas enfocadas de Pipeline y Graph añadidas; falta desplegar la Edge Function para operar online. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+La columna `Carpeta SharePoint` del Pipeline muestra un botón `Crear` cuando el registro no tiene enlace y un botón `Abrir carpeta` para todos los enlaces existentes; al crear, la celda cambia a `Abrir carpeta` sin abrir el modal de detalle. La Server Action `crearCarpetaPipelineAction` invoca la Edge Function `crear-carpeta-sharepoint` con `{ pipelineId }`; la Edge autoriza propietario o admin, es idempotente con enlaces existentes, crea la carpeta directo bajo `SHAREPOINT_FOLDER_ID` (`Proyectos Exterior`) y habilita perezosamente el ledger de operaciones para registros históricos. Falta desplegar la Edge Function en Supabase para operar online. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Causa real del fallo de carpeta SharePoint
+
+El alta CEFI guardaba el registro y ocultaba el error Graph como carpeta pendiente. El ledger registró HTTP 403 accessDenied al listar bibliotecas del sitio. El aviso y el reintento muestran ahora la causa sanitizada; si el sitio no se puede listar pero la carpeta padre sí es accesible, la creación continúa. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Imports estáticos de la Edge Function SharePoint
+
+`crear-carpeta-sharepoint` vuelve a importar de forma estática `@supabase/supabase-js` y `_shared/sharepoint.ts`. Los `await import(variable)` impedían el arranque en Supabase. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Carpeta SharePoint directa en Proyectos Exterior
+
+La carpeta `referencia - proyecto - cliente` se crea directo en `SHAREPOINT_FOLDER_ID`, sin subcarpeta del correo. Se conserva la reutilización por `drive_item_id` y el rechazo de un nombre existente sin asociación. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).

@@ -233,9 +233,10 @@ registro y una operación elegible SharePoint en una transacción. El trigger
 existente asigna `codigo` antes de devolver la fila. La Server Action invoca la
 Edge Function `crear-carpeta-sharepoint`, que valida la sesión, correo Auth
 confirmado y propiedad, reclama la operación con bloqueo atómico, crea la
-jerarquía `Proyectos Exterior / correo / referencia - proyecto - cliente` con
-Microsoft Graph y persiste `webUrl` en `link_carpeta_sharepoint`. En el alta, la
-función solo consume operaciones que nacieron en esa inserción; las
+carpeta `referencia - proyecto - cliente` directo dentro de
+`SHAREPOINT_FOLDER_ID` (`CEFI/Proyectos Exterior`) con Microsoft Graph, sin
+subcarpeta del correo, y persiste `webUrl` en `link_carpeta_sharepoint`. En el
+alta, la función solo consume operaciones que nacieron en esa inserción; las
 importaciones y ediciones no crean filas en el ledger. La creación manual desde
 Pipeline puede habilitar perezosamente una fila para registros históricos (ver
 abajo). `cotizaciones.ts` no programa carpetas.
@@ -257,24 +258,21 @@ Edge Function.
 En la tabla del Pipeline, la celda `Carpeta SharePoint` muestra un botón
 `Crear` cuando el registro no tiene enlace válido (en lugar de `Sin dato`). El
 botón llama a la Server Action `crearCarpetaPipelineAction`, que exige sesión e
-invoca la Edge Function `crear-carpeta-sharepoint` con
-`{ pipelineId, ubicacion: 'raiz' }`; mientras procesa muestra `Creando…` y un
-error en línea por fila si falla. Al responder con una URL HTTPS, la celda
-cambia de inmediato a un botón `Abrir carpeta` y refresca la vista; los
-registros que ya tenían enlace también muestran `Abrir carpeta` como botón.
-Los clics de la celda SharePoint no abren el modal de detalle.
+invoca la Edge Function `crear-carpeta-sharepoint` con `{ pipelineId }`; mientras
+procesa muestra `Creando…` y un error en línea por fila si falla. Al responder
+con una URL HTTPS, la celda cambia de inmediato a un botón `Abrir carpeta` y
+refresca la vista; los registros que ya tenían enlace también muestran
+`Abrir carpeta` como botón. Los clics de la celda SharePoint no abren el modal
+de detalle.
 
 La Edge Function autoriza al propietario (`creado_por`) o a un administrador
 (`cot_perfiles.rol = 'admin'`), devuelve de forma idempotente el enlace
 existente si ya lo hay y, para registros históricos sin fila en el ledger,
 crea perezosamente la fila de `cot_pipeline_sharepoint_operaciones` con
-`service_role` antes de usar los RPC de reclamación y cierre. Con
-`ubicacion: 'raiz'` la carpeta se crea directamente bajo
-`SHAREPOINT_FOLDER_ID` (`Proyectos Exterior`), como las carpetas existentes;
-el alta CEFI y el reintento del formulario conservan la jerarquía
-`Proyectos Exterior / correo / referencia - proyecto - cliente`. El despliegue
-de la Edge Function es necesario para que el modo raíz y la habilitación
-perezosa operen online.
+`service_role` antes de usar los RPC de reclamación y cierre. La carpeta se crea
+directo bajo `SHAREPOINT_FOLDER_ID` (`Proyectos Exterior`), como las carpetas
+existentes. El despliegue de la Edge Function es necesario para que este flujo
+opere online.
 
 ### Enlace de carpetas existentes (2026-12-22)
 
@@ -301,6 +299,21 @@ Queda sin enlazar una fila borrador sin `codigo` (`Corteza Torre 1`, cliente
 `adjunto_url` apuntan a la carpeta
 `26103 - ingeurbe - Corteza Torre 1 y Torre 2`: no cumple la coincidencia única
 de `codigo` y requiere revisión antes de asignarle referencia o enlace.
+
+La validación previa intenta `GET /sites/{site-id}/drives`. Si Graph responde
+403, la función comprueba `GET /drives/{drive-id}/items/{folder-id}` porque la
+creación usa `SHAREPOINT_DRIVE_ID` y `SHAREPOINT_FOLDER_ID`. Un `site-id` en
+forma de URL `https://tenant.sharepoint.com/sites/...` se normaliza a
+`hostname:/sites/...`. El aviso de Registro, el reintento y el botón Crear
+muestran la causa sanitizada (HTTP y código Graph, variables faltantes o
+permiso insuficiente) sin secretos. Un 403 `accessDenied` indica que el registro
+de aplicación no tiene `Files.ReadWrite.All` o `Sites.ReadWrite.All` de
+aplicación con consentimiento de administrador, o `Sites.Selected` con
+escritura en el sitio. Tras cambiar la Edge Function hay que redesplegar
+`crear-carpeta-sharepoint`. El entrypoint usa imports estáticos
+(`npm:@supabase/supabase-js@2` y `../_shared/sharepoint.ts`). El runtime de
+Supabase no resuelve `await import(variable)` y el bundler no incluye el módulo
+compartido.
 
 ## Eliminación de oportunidades
 

@@ -33,11 +33,44 @@ async function json(response: Response): Promise<Record<string, unknown> | null>
   catch { return null; }
 }
 
+export function normalizarSiteIdSharePoint(valor: string): string {
+  const raw = valor.trim();
+  if (!raw) return raw;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'https:' && /(?:^|\.)sharepoint\.com$/i.test(url.hostname)) {
+      const path = decodeURIComponent(url.pathname).replace(/\/+$/, '');
+      return !path || path === '/' ? url.hostname : `${url.hostname}:${path.startsWith('/') ? path : `/${path}`}`;
+    }
+  } catch {
+    // El valor ya es un identificador de sitio, no una URL.
+  }
+  return raw;
+}
+
+function encodeSiteIdSharePoint(siteId: string): string {
+  const separator = siteId.indexOf(':/');
+  if (separator === -1) return encodeURIComponent(siteId);
+  const host = siteId.slice(0, separator);
+  const path = siteId.slice(separator + 2).split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  return `${encodeURIComponent(host)}:/${path}`;
+}
+
 function graphMessage(response: Response, data: Record<string, unknown> | null, action: string): Error {
   const graphError = data?.error && typeof data.error === 'object' ? data.error as Record<string, unknown> : null;
   const code = typeof graphError?.code === 'string' ? graphError.code : '';
   // Omit Graph messages from logs because providers can echo request details.
-  return new Error(`Microsoft Graph ${action} (HTTP ${response.status}${code ? `, ${code}` : ''}).`);
+  const base = `Microsoft Graph ${action} (HTTP ${response.status}${code ? `, ${code}` : ''}).`;
+  if (response.status === 401 || /invalid_client|unauthorized/i.test(code)) {
+    return new Error(`${base} Revisa MS_TENANT_ID, MS_CLIENT_ID y MS_CLIENT_SECRET del registro de aplicación.`);
+  }
+  if (response.status === 403 || /accessdenied|authorization_requestdenied/i.test(code)) {
+    return new Error(`${base} La aplicación no tiene permiso sobre el sitio o la biblioteca. Concede Files.ReadWrite.All o Sites.ReadWrite.All de aplicación con consentimiento de administrador, o Sites.Selected con escritura en el sitio.`);
+  }
+  if (response.status === 404 || /itemnotfound|invalidrequest/i.test(code)) {
+    return new Error(`${base} Revisa SHAREPOINT_SITE_ID, SHAREPOINT_DRIVE_ID y SHAREPOINT_FOLDER_ID.`);
+  }
+  return new Error(base);
 }
 
 export async function crearJerarquiaSharePoint(
@@ -46,13 +79,12 @@ export async function crearJerarquiaSharePoint(
   entrada: EntradaCarpetaSharePoint,
   fetcher: typeof fetch = fetch,
   existingProjectItemId: string | null = null,
-  opciones: { usarCarpetaCorreo?: boolean } = {},
 ): Promise<GraphFolder> {
   const projectName = nombreCarpetaSharePoint(entrada);
   if (!projectName) throw new Error('El registro no tiene una referencia válida.');
-  const usarCarpetaCorreo = opciones.usarCarpetaCorreo !== false;
-  const email = emailVerificado.trim().toLocaleLowerCase('en-US');
-  const userFolderName = sanearSegmento(email, 'usuario');
+  // El correo se conserva en la firma por compatibilidad con la Edge Function;
+  // la carpeta del proyecto se crea directo en SHAREPOINT_FOLDER_ID.
+  void emailVerificado;
   const tokenResponse = await fetcher(`https://login.microsoftonline.com/${encodeURIComponent(config.tenantId)}/oauth2/v2.0/token`, {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
@@ -64,10 +96,29 @@ export async function crearJerarquiaSharePoint(
     const response = await fetcher(url, { ...init, headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(init?.body ? { 'Content-Type': 'application/json' } : {}) } });
     return { response, data: await json(response) };
   };
-  const drives = await graph(`https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(config.siteId)}/drives?$select=id`);
+  const siteId = normalizarSiteIdSharePoint(config.siteId);
+  const drives = await graph(`https://graph.microsoft.com/v1.0/sites/${encodeSiteIdSharePoint(siteId)}/drives?$select=id`);
   const siteDrives = Array.isArray(drives.data?.value) ? drives.data.value as Array<{ id?: unknown }> : [];
-  if (!drives.response.ok) throw graphMessage(drives.response, drives.data, 'no pudo validar la biblioteca configurada');
-  if (!siteDrives.some((drive) => drive.id === config.driveId)) throw new Error('La biblioteca configurada no pertenece al sitio seleccionado.');
+  if (drives.response.ok) {
+    if (!siteDrives.some((drive) => drive.id === config.driveId)) throw new Error('La biblioteca configurada no pertenece al sitio seleccionado.');
+  } else {
+    // Las carpetas se crean con driveId. Si Graph niega listar las bibliotecas
+    // del sitio, se confirma que la carpeta padre configurada sí es accesible.
+    const parent = await graph(`https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(config.driveId)}/items/${encodeURIComponent(config.parentFolderId)}?$select=id,folder,parentReference`);
+    const parentDriveId = parent.data?.parentReference && typeof parent.data.parentReference === 'object'
+      ? (parent.data.parentReference as { driveId?: unknown }).driveId
+      : undefined;
+    if (!parent.response.ok || !parent.data?.folder) {
+      throw graphMessage(
+        parent.response.ok ? drives.response : parent.response,
+        parent.response.ok ? drives.data : parent.data,
+        parent.response.ok ? 'no pudo validar la biblioteca configurada' : 'no pudo leer la carpeta padre configurada',
+      );
+    }
+    if (typeof parentDriveId === 'string' && parentDriveId !== config.driveId) {
+      throw new Error('La carpeta padre no pertenece a la biblioteca configurada.');
+    }
+  }
   const listFolders = async (parentId: string): Promise<GraphItem[]> => {
     const items: GraphItem[] = [];
     let nextUrl: string | null = `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(config.driveId)}/items/${encodeURIComponent(parentId)}/children?$select=id,name,webUrl,parentReference,folder`;
@@ -93,8 +144,8 @@ export async function crearJerarquiaSharePoint(
       method: 'POST', body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
     });
     if (!created.response.ok || !created.data || typeof created.data.id !== 'string') {
-      // Re-list after conflict to handle two concurrent creators of the same
-      // per-user folder. Project folder ownership is checked by its operation row.
+      // Re-list after conflict only when reuse is allowed. Project folder
+      // ownership is checked by its operation row, not by a matching name.
       if (created.response.status === 409) {
         const items = await listFolders(parentId);
         const match = items.find((item) => item.name === name && item.folder && typeof item.id === 'string');
@@ -105,20 +156,15 @@ export async function crearJerarquiaSharePoint(
     return { id: String(created.data.id), name, webUrl: typeof created.data.webUrl === 'string' ? created.data.webUrl : null, parentId };
   };
 
-  let parentId = config.parentFolderId;
-  if (usarCarpetaCorreo) {
-    const userFolder = await folderChild(config.parentFolderId, userFolderName, true);
-    parentId = userFolder.id;
-  }
   if (existingProjectItemId) {
     const existing = await graph(`https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(config.driveId)}/items/${encodeURIComponent(existingProjectItemId)}?$select=id,name,webUrl,parentReference,folder`);
     const item = existing.data as GraphItem | null;
-    if (!existing.response.ok || item?.id !== existingProjectItemId || item.name !== projectName || item.parentReference?.id !== parentId || !item.folder) {
+    if (!existing.response.ok || item?.id !== existingProjectItemId || item.name !== projectName || item.parentReference?.id !== config.parentFolderId || !item.folder) {
       throw new Error('La carpeta previamente asociada ya no coincide con el registro.');
     }
-    return { id: existingProjectItemId, name: projectName, webUrl: typeof item.webUrl === 'string' ? item.webUrl : null, parentId };
+    return { id: existingProjectItemId, name: projectName, webUrl: typeof item.webUrl === 'string' ? item.webUrl : null, parentId: config.parentFolderId };
   }
-  return await folderChild(parentId, projectName, false);
+  return await folderChild(config.parentFolderId, projectName, false);
 }
 
 export function validarUrlSharePoint(value: string | null): value is string {
