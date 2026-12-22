@@ -3638,3 +3638,7 @@ La acción identifica el RPC de registro ausente y explica que la migración 029
 ## [2026-12-22] update | Causa real del fallo de carpeta SharePoint
 
 El alta CEFI guardaba el registro y ocultaba el error Graph como carpeta pendiente. El ledger registró HTTP 403 accessDenied al listar bibliotecas del sitio. El aviso y el reintento muestran ahora la causa sanitizada; si el sitio no se puede listar pero la carpeta padre sí es accesible, la creación continúa. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Imports estáticos de la Edge Function SharePoint
+
+`crear-carpeta-sharepoint` vuelve a importar de forma estática `@supabase/supabase-js` y `_shared/sharepoint.ts`. Los `await import(variable)` impedían el arranque en Supabase. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).

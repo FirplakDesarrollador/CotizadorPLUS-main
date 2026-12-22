@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createRequire } from 'node:module';
 
 const graph = createRequire(import.meta.url)('../supabase/functions/_shared/sharepoint.ts') as typeof import('../supabase/functions/_shared/sharepoint');
 const config = { tenantId: 'tenant-test', clientId: 'client-test', clientSecret: 'secret-test', siteId: 'site-test', driveId: 'drive-test', parentFolderId: 'base-test' };
 const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+
+test('la Edge Function usa imports estáticos que el bundler de Supabase puede resolver', () => {
+  const source = readFileSync(new URL('../supabase/functions/crear-carpeta-sharepoint/index.ts', import.meta.url), 'utf8');
+  assert.match(source, /import \{ createClient \} from 'npm:@supabase\/supabase-js@2';/);
+  assert.match(source, /import \{ crearJerarquiaSharePoint, validarUrlSharePoint \} from '\.\.\/_shared\/sharepoint\.ts';/);
+  assert.doesNotMatch(source, /await import\(/);
+});
 
 test('nombre de carpeta mantiene el orden, sanea caracteres y limita a 255 caracteres', () => {
   assert.equal(graph.nombreCarpetaSharePoint({ referencia: 'CEFI-001', proyecto: 'Cocina / Norte', cliente: 'ABC?*' }), 'CEFI-001 - Cocina Norte - ABC');
