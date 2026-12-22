@@ -274,6 +274,45 @@ directo bajo `SHAREPOINT_FOLDER_ID` (`Proyectos Exterior`), como las carpetas
 existentes. El despliegue de la Edge Function es necesario para que este flujo
 opere online.
 
+### Verificación de carpeta eliminada y reactivación de Crear (2026-12-22)
+
+Al cargar el Pipeline, `cargarPipeline` reúne los registros visibles (y el
+seleccionado) con un enlace HTTPS de SharePoint e invoca la Edge Function
+`crear-carpeta-sharepoint` con `{ accion: 'verificar', pipelineIds }`. La Edge
+Function usa Microsoft Graph para confirmar que cada carpeta sigue existiendo:
+los registros con `drive_item_id` en el ledger consultan
+`GET /drives/{drive-id}/items/{item-id}` y se consideran existentes si Graph
+devuelve una carpeta; los enlaces históricos sin `drive_item_id` extraen el
+nombre de la carpeta desde la URL (ruta directa o parámetro `id` de
+`AllItems.aspx`) y lo comparan una sola vez contra los hijos de
+`SHAREPOINT_FOLDER_ID`. Un 404 (`itemNotFound`), 410 o la ausencia del nombre en
+la carpeta padre confirman que la carpeta fue eliminada; un 403, error de red,
+respuesta inesperada o URL no interpretable no borra el enlace.
+
+Si la carpeta falta, la Edge Function reinicia la fila del ledger a `pendiente`
+(limpia `drive_item_id`, `carpeta_url`, error, intentos y bloqueo) y limpia
+`link_carpeta_sharepoint` con `service_role` solo si conserva la URL verificada;
+si la limpieza del enlace falla restaura el ledger. Luego responde con los IDs
+`ausentes` y `cargarPipeline` los presenta con el enlace en `null`, de modo que
+la celda `Carpeta SharePoint` muestra el botón `Crear` en lugar de `Abrir
+carpeta`. Al pulsar `Crear`, la Edge Function crea una carpeta nueva sin el
+`drive_item_id` eliminado. La tabla también descarta el enlace optimista local
+cuando el servidor devuelve una fila nueva. Requiere redesplegar la Edge
+Function `crear-carpeta-sharepoint` y la aplicación para operar online.
+
+Diagnóstico del caso `26106` (2026-12-22): el registro
+`4b559cc4-a307-46cd-876c-142843da6d23` (`ARPRO ARQUITECTOS INGENIEROS S.A`,
+borrador del 2026-12-21) se creó a las 19:58 UTC con la Edge Function v7
+desplegada y su ledger quedó en `estado='creada'` con `drive_item_id`
+`01OVMNJ5MA4BIQ7NHCUNFZ4QQ2XIKVI66T` y enlace directo en
+`link_carpeta_sharepoint`; la carpeta se eliminó después en SharePoint. La
+Edge Function v7 desplegada (actualizada a las 19:55 UTC) aún no contiene la
+acción `verificar`, por lo que la aplicación mantiene el enlace por el criterio
+fail-open. El código local reconoce la URL directa como
+`26106 - ARPRO ARQUITECTOS INGENIEROS S.A - NOMAD CABRERA`, consulta el
+`drive_item_id` y lo marca ausente ante un 404 de Graph; falta desplegar la
+Edge Function y la aplicación para corregirlo online.
+
 ### Enlace de carpetas existentes (2026-12-22)
 
 `scripts/link_existing_sharepoint_folders.ts` vincula con `service_role` la

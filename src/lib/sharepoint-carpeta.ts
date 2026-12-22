@@ -48,3 +48,13 @@ export function avisoCarpetaSharePointPendiente(causa: string): string {
   const detalle = sanitizarMensajeSharePoint(causa) || MENSAJE_GENERICO;
   return `El registro se guardó, pero no se creó la carpeta SharePoint: ${detalle} Puedes reintentar aquí.`;
 }
+
+export function esUrlCarpetaSharePointValida(value: unknown): value is string {
+  if (typeof value !== 'string' || !value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && /sharepoint\.com$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}

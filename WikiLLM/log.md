@@ -3662,3 +3662,11 @@ El alta CEFI guardaba el registro y ocultaba el error Graph como carpeta pendien
 ## [2026-12-22] update | Carpeta SharePoint directa en Proyectos Exterior
 
 La carpeta `referencia - proyecto - cliente` se crea directo en `SHAREPOINT_FOLDER_ID`, sin subcarpeta del correo. Se conserva la reutilización por `drive_item_id` y el rechazo de un nombre existente sin asociación. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Vigilancia de carpetas SharePoint eliminadas en Pipeline
+
+Pipeline verifica al cargar los enlaces visibles mediante la Edge Function `crear-carpeta-sharepoint` (`accion: 'verificar'`) y Microsoft Graph: los registros con `drive_item_id` se consultan por ID y los históricos por el nombre extraído de la URL contra los hijos de `SHAREPOINT_FOLDER_ID`. Solo un 404/itemNotFound, 410 o ausencia confirmada en la carpeta padre limpia el enlace y reinicia el ledger a `pendiente`, por lo que la celda vuelve a mostrar el botón `Crear` en lugar de `Abrir carpeta`; errores 403 o de red conservan el enlace. Pruebas enfocadas de Pipeline y Graph añadidas; falta desplegar la Edge Function y la aplicación para operar online. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Revisión del caso 26106 con carpeta eliminada
+
+Se revisó el registro `26106` (`4b559cc4-a307-46cd-876c-142843da6d23`, `ARPRO ARQUITECTOS INGENIEROS S.A`, borrador del 2026-12-21): su ledger está en `estado='creada'` con `drive_item_id` `01OVMNJ5MA4BIQ7NHCUNFZ4QQ2XIKVI66T` y enlace directo a la carpeta; se creó a las 19:58 UTC, tres minutos después del despliegue de la Edge Function v7 (19:55 UTC), y la carpeta se eliminó luego en SharePoint. La v7 desplegada no contiene la acción `verificar` (se comprobó en Management API), por lo que la aplicación conserva el enlace por fail-open. Se verificó que el parser local extrae `26106 - ARPRO ARQUITECTOS INGENIEROS S.A - NOMAD CABRERA` y que el verificador marca el registro como ausente ante un 404 de Graph usando su `drive_item_id`; se añadió prueba de regresión con ese caso exacto. No se desplegó ni se modificaron datos productivos: la corrección online requiere desplegar la Edge Function y la aplicación. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).

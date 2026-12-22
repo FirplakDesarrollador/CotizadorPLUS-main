@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { crearJerarquiaSharePoint, validarUrlSharePoint } from '../_shared/sharepoint.ts';
+import { crearJerarquiaSharePoint, validarUrlSharePoint, verificarCarpetasSharePoint } from '../_shared/sharepoint.ts';
 
 declare const Deno: {
   env: { get(name: string): string | undefined };
@@ -31,6 +31,7 @@ Deno.serve(async (request: Request) => {
   let pipelineId = '';
   let operationOwnerId = '';
   let operationClaimed = false;
+  let accion: 'crear' | 'verificar' = 'crear';
   const url = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -41,7 +42,93 @@ Deno.serve(async (request: Request) => {
   try {
     const { data: { user }, error: authError } = await authClient.auth.getUser(token);
     if (authError || !user || !user.email || !user.email_confirmed_at) return jsonResponse(401, { error: 'Se requiere un usuario autenticado con correo verificado.' });
-    const body = await request.json().catch(() => null) as { pipelineId?: unknown } | null;
+    const body = await request.json().catch(() => null) as { pipelineId?: unknown; accion?: unknown; pipelineIds?: unknown } | null;
+    accion = body?.accion === 'verificar' ? 'verificar' : 'crear';
+    if (accion === 'verificar') {
+      if (!Array.isArray(body?.pipelineIds) || body.pipelineIds.length > 50
+        || body.pipelineIds.some((id: unknown) => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id))) {
+        return jsonResponse(400, { error: 'Identificadores de registro inválidos.' });
+      }
+      const ids = [...new Set(body.pipelineIds as string[])];
+      if (!ids.length) return jsonResponse(200, { ok: true, ausentes: [] });
+      const { data: records, error: recordsError } = await admin.from('cot_pipeline')
+        .select('id,link_carpeta_sharepoint').in('id', ids);
+      if (recordsError) throw new Error('No fue posible consultar los registros del Pipeline.');
+      const { data: operations, error: operationsError } = await admin.from('cot_pipeline_sharepoint_operaciones')
+        .select('*').in('pipeline_id', ids);
+      if (operationsError) throw new Error('No fue posible consultar las operaciones SharePoint.');
+      const operationsById = new Map<string, Record<string, unknown>>();
+      for (const operation of (operations ?? []) as Array<Record<string, unknown>>) {
+        if (typeof operation.pipeline_id === 'string') operationsById.set(operation.pipeline_id, operation);
+      }
+      const pendientes: Array<{ pipelineId: string; url: string; driveItemId: string | null }> = [];
+      for (const record of (records ?? []) as Array<Record<string, unknown>>) {
+        if (typeof record.id !== 'string' || typeof record.link_carpeta_sharepoint !== 'string'
+          || !validarUrlSharePoint(record.link_carpeta_sharepoint)) continue;
+        const driveItemId = operationsById.get(record.id)?.drive_item_id;
+        pendientes.push({
+          pipelineId: record.id,
+          url: record.link_carpeta_sharepoint,
+          driveItemId: typeof driveItemId === 'string' ? driveItemId : null,
+        });
+      }
+      if (!pendientes.length) return jsonResponse(200, { ok: true, ausentes: [] });
+      const tenantId = Deno.env.get('MS_TENANT_ID');
+      const clientId = Deno.env.get('MS_CLIENT_ID');
+      const clientSecret = Deno.env.get('MS_CLIENT_SECRET');
+      const driveId = Deno.env.get('SHAREPOINT_DRIVE_ID');
+      const parentFolderId = Deno.env.get('SHAREPOINT_FOLDER_ID');
+      if (!tenantId || !clientId || !clientSecret || !driveId || !parentFolderId) {
+        const faltantes = [
+          ['MS_TENANT_ID', tenantId], ['MS_CLIENT_ID', clientId], ['MS_CLIENT_SECRET', clientSecret],
+          ['SHAREPOINT_DRIVE_ID', driveId], ['SHAREPOINT_FOLDER_ID', parentFolderId],
+        ].filter(([, value]) => !value).map(([name]) => name);
+        throw new Error(`Configuración Microsoft Graph incompleta. Faltan: ${faltantes.join(', ')}.`);
+      }
+      const verificacion = await verificarCarpetasSharePoint(
+        { tenantId, clientId, clientSecret, driveId, parentFolderId }, pendientes, fetch,
+      );
+      const ausentes: string[] = [];
+      for (const id of verificacion.ausentes) {
+        const record = pendientes.find((item) => item.pipelineId === id);
+        if (!record) continue;
+        const operation = operationsById.get(id);
+        if (operation) {
+          const { error: resetError } = await admin.from('cot_pipeline_sharepoint_operaciones')
+            .update({
+              estado: 'pendiente', intentos: 0, bloqueo_hasta: null, drive_item_id: null,
+              carpeta_url: null, ultimo_error: null, updated_at: new Date().toISOString(),
+            })
+            .eq('pipeline_id', id);
+          if (resetError) {
+            console.error('No se pudo reiniciar la operación SharePoint', { pipelineId: id });
+            continue;
+          }
+        }
+        const { data: cleared, error: clearError } = await admin.from('cot_pipeline')
+          .update({ link_carpeta_sharepoint: null })
+          .eq('id', id)
+          .eq('link_carpeta_sharepoint', record.url)
+          .select('id');
+        if (clearError || !Array.isArray(cleared) || !cleared.length) {
+          if (operation) {
+            const { error: restoreError } = await admin.from('cot_pipeline_sharepoint_operaciones')
+              .update({
+                estado: operation.estado, intentos: operation.intentos, bloqueo_hasta: operation.bloqueo_hasta,
+                drive_item_id: operation.drive_item_id, carpeta_url: operation.carpeta_url,
+                ultimo_error: operation.ultimo_error, updated_at: operation.updated_at,
+              })
+              .eq('pipeline_id', id)
+              .eq('estado', 'pendiente')
+              .is('drive_item_id', null);
+            if (restoreError) console.error('No se pudo restaurar la operación SharePoint', { pipelineId: id });
+          }
+          continue;
+        }
+        ausentes.push(id);
+      }
+      return jsonResponse(200, { ok: true, ausentes });
+    }
     pipelineId = typeof body?.pipelineId === 'string' ? body.pipelineId : '';
     if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(pipelineId)) return jsonResponse(400, { error: 'Identificador de registro inválido.' });
 
@@ -125,7 +212,7 @@ Deno.serve(async (request: Request) => {
     return jsonResponse(200, { ok: true, url: folder.webUrl });
   } catch (error) {
     const safeError = failCode(error);
-    if (pipelineId && operationOwnerId) {
+    if (accion === 'crear' && pipelineId && operationOwnerId) {
       if (operationClaimed) {
         try {
           await admin.rpc('cot_fail_pipeline_sharepoint', { p_pipeline_id: pipelineId, p_owner: operationOwnerId, p_error: safeError });
@@ -134,7 +221,8 @@ Deno.serve(async (request: Request) => {
         }
       }
     }
-    console.error('Fallo en crear-carpeta-sharepoint', { operation: pipelineId || 'sin-id', error: safeError });
-    return jsonResponse(502, { ok: false, error: safeError ? `No se pudo crear la carpeta SharePoint: ${safeError}` : 'No se pudo crear la carpeta SharePoint.' });
+    console.error('Fallo en crear-carpeta-sharepoint', { operation: pipelineId || 'sin-id', accion, error: safeError });
+    const prefijo = accion === 'verificar' ? 'No se pudo verificar la carpeta SharePoint' : 'No se pudo crear la carpeta SharePoint';
+    return jsonResponse(502, { ok: false, error: safeError ? `${prefijo}: ${safeError}` : `${prefijo}.` });
   }
 });

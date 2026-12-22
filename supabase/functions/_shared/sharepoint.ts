@@ -167,6 +167,117 @@ export async function crearJerarquiaSharePoint(
   return await folderChild(config.parentFolderId, projectName, false);
 }
 
+export type CarpetaSharePointAVerificar = {
+  pipelineId: string;
+  url: string;
+  driveItemId: string | null;
+};
+
+export type ResultadoVerificacionSharePoint = {
+  ausentes: string[];
+  noVerificadas: string[];
+};
+
+function decodificarSegmento(valor: string): string {
+  try { return decodeURIComponent(valor); } catch { return valor; }
+}
+
+export function nombreCarpetaDesdeUrlSharePoint(value: string): string | null {
+  if (!validarUrlSharePoint(value)) return null;
+  try {
+    const url = new URL(value);
+    const rawId = url.searchParams.get('id');
+    let path = rawId ?? decodificarSegmento(url.pathname);
+    if (/^https?:\/\//i.test(path)) {
+      try { path = new URL(path).pathname; } catch { /* se conserva la ruta recibida */ }
+    }
+    const segments = path.split('/').map((part) => part.trim()).filter(Boolean);
+    const name = segments.at(-1) ?? '';
+    if (!name || /\.aspx$/i.test(name) || name === '.' || name === '..') return null;
+    return name;
+  } catch {
+    return null;
+  }
+}
+
+function normalizarNombreCarpetaSharePoint(value: string): string {
+  return value.normalize('NFC').trim().toLocaleLowerCase('es');
+}
+
+function esNoEncontradoEnGraph(resultado: GraphResponse): boolean {
+  const error = resultado.data?.error && typeof resultado.data.error === 'object'
+    ? resultado.data.error as Record<string, unknown>
+    : null;
+  const code = typeof error?.code === 'string' ? error.code.toLowerCase() : '';
+  return resultado.response.status === 404 || resultado.response.status === 410 || code === 'itemnotfound';
+}
+
+export async function verificarCarpetasSharePoint(
+  config: Pick<GraphConfig, 'tenantId' | 'clientId' | 'clientSecret' | 'driveId' | 'parentFolderId'>,
+  carpetas: CarpetaSharePointAVerificar[],
+  fetcher: typeof fetch = fetch,
+): Promise<ResultadoVerificacionSharePoint> {
+  const ausentes: string[] = [];
+  const noVerificadas: string[] = [];
+  if (!carpetas.length) return { ausentes, noVerificadas };
+  const tokenResponse = await fetcher(`https://login.microsoftonline.com/${encodeURIComponent(config.tenantId)}/oauth2/v2.0/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
+  });
+  const tokenData = await json(tokenResponse);
+  if (!tokenResponse.ok || typeof tokenData?.access_token !== 'string') throw graphMessage(tokenResponse, tokenData, 'no pudo autenticar');
+  const token = tokenData.access_token;
+  const graph = async (url: string): Promise<GraphResponse> => {
+    const response = await fetcher(url, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
+    return { response, data: await json(response) };
+  };
+  const itemUrl = (id: string) => `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(config.driveId)}/items/${encodeURIComponent(id)}?$select=id,name,webUrl,folder,parentReference`;
+  let hijos: GraphItem[] | null | undefined;
+  const cargarHijos = async (): Promise<GraphItem[] | null> => {
+    if (hijos !== undefined) return hijos;
+    const items: GraphItem[] = [];
+    let nextUrl: string | null = `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(config.driveId)}/items/${encodeURIComponent(config.parentFolderId)}/children?$select=id,name,webUrl,parentReference,folder`;
+    try {
+      for (let page = 0; nextUrl && page < 100; page += 1) {
+        if (new URL(nextUrl).hostname !== 'graph.microsoft.com') { hijos = null; return hijos; }
+        const listed = await graph(nextUrl);
+        if (!listed.response.ok) { hijos = null; return hijos; }
+        if (Array.isArray(listed.data?.value)) items.push(...listed.data.value as GraphItem[]);
+        nextUrl = typeof listed.data?.['@odata.nextLink'] === 'string' ? listed.data['@odata.nextLink'] : null;
+      }
+      if (nextUrl) { hijos = null; return hijos; }
+      hijos = items;
+    } catch {
+      hijos = null;
+    }
+    return hijos;
+  };
+
+  for (const carpeta of carpetas) {
+    if (carpeta.driveItemId) {
+      const item = await graph(itemUrl(carpeta.driveItemId));
+      if (item.response.ok) {
+        if (item.data?.id === carpeta.driveItemId && item.data?.folder && typeof item.data.folder === 'object') continue;
+        noVerificadas.push(carpeta.pipelineId);
+      } else if (esNoEncontradoEnGraph(item)) {
+        ausentes.push(carpeta.pipelineId);
+      } else {
+        noVerificadas.push(carpeta.pipelineId);
+      }
+      continue;
+    }
+    const nombre = nombreCarpetaDesdeUrlSharePoint(carpeta.url);
+    if (!nombre) { noVerificadas.push(carpeta.pipelineId); continue; }
+    const children = await cargarHijos();
+    if (!children) { noVerificadas.push(carpeta.pipelineId); continue; }
+    const esperado = normalizarNombreCarpetaSharePoint(nombre);
+    const encontrado = children.some((child) => child.folder && typeof child.id === 'string'
+      && typeof child.name === 'string' && normalizarNombreCarpetaSharePoint(child.name) === esperado);
+    if (!encontrado) ausentes.push(carpeta.pipelineId);
+  }
+  return { ausentes, noVerificadas };
+}
+
 export function validarUrlSharePoint(value: string | null): value is string {
   if (!value) return false;
   try { const parsed = new URL(value); return parsed.protocol === 'https:' && /sharepoint\.com$/i.test(parsed.hostname); }
