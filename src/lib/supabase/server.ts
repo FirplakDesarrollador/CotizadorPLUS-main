@@ -14,7 +14,7 @@ type ServerClient = ReturnType<typeof createServerClient>;
 // Si la clave no está configurada se lanza en vez de caer a la anónima: un
 // cliente anónimo silencioso convierte un problema de configuración en fallos de
 // RLS difusos, mucho más adelante y lejos de la causa.
-function createElevatedClient(): ServerClient {
+export function createElevatedClient(): ServerClient {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceKey) {
     throw new Error(

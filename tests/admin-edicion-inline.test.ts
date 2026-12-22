@@ -9,3 +9,12 @@ test('la edicion de catalogos se muestra debajo de la fila seleccionada', () => 
   assert.match(source, /<CatalogEditForm title="Editar registro"/);
   assert.match(source, /colSpan=\{fields\.length\}/);
 });
+
+test('la pestaña Tableros expone Sincronizar y muestra el overlay SAP en Precio real', () => {
+  const source = readFileSync('src/app/admin/AdminCatalogos.tsx', 'utf8');
+  assert.match(source, /Sincronizar/);
+  assert.match(source, /\/api\/admin\/sync-precios-tableros/);
+  assert.match(source, /sap_precio_m2/);
+  assert.match(source, /sap_precio_real/);
+  assert.match(source, /sap_precio_actualizado_en/);
+});

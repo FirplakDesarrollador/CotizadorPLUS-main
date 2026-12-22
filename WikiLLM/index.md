@@ -27,6 +27,7 @@ Este es el catálogo de todo el conocimiento almacenado en la wiki.
 - [Frentes DB-2S con gola SM/SMG](wiki/frentes_db_2s_gola.md) - Dos golas de 30 mm, reparto de dos frentes pequeños y uno grande, variantes FE/SF, aplicación a cotizaciones y ejemplos de 780/785 mm.
 - [Nombres comerciales y paneles PN](wiki/nombres_comerciales_modulos.md) - Dimensiones no estándar, PN con sufijo de 15 mm según frente, nombres con notas y reconstrucción consistente en simulador, cotizaciones, HDR y exportaciones.
 - [Cálculos automáticos del catálogo de tableros](wiki/calculos_automaticos_catalogo_tableros.md) - Área derivada del formato y sincronización bidireccional entre precio y precio por m² en altas y ediciones de tableros.
+- [Caché y sincronización de precios SAP de tableros](wiki/precios_tableros_sap.md) - Tabla `cot_mapeo_precios_tableros`, overlay en memoria, sync consulta-sap, botón Sincronizar y aislamiento de `cot_tableros`.
 - [Mejora de UX en tabla de catálogos](wiki/ux_catalogo_materiales_parametros.md) - Desplazamiento, edición en línea, acciones accesibles y parámetros visibles.
 - [Descripción de una línea contra el despiece](wiki/descripcion_linea_vs_despiece.md) - Por qué `n_entrepanos` no describe el mueble: 47 de 81 tipos no coincidían, y la deuda equivalente en puertas y gavetas.
 - [Líneas de material suelto](wiki/lineas_material_suelto.md) - Tablero, canto o herraje cobrados sin módulo: unidades, margen por tipo, clasificación en Herrajes / otros del PDF y exclusión en HDR y Optimizador.

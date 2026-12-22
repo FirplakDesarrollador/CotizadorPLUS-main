@@ -194,6 +194,8 @@ function CatalogManager({ tabla, fields, rows }: { tabla: CatalogoTabla; fields:
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [q, setQ] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
 
@@ -254,22 +256,69 @@ function CatalogManager({ tabla, fields, rows }: { tabla: CatalogoTabla; fields:
 
   const filtered = q ? rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q.toLowerCase())) : rows;
 
+  async function sincronizarPrecios() {
+    setSyncing(true);
+    setSyncMsg(null);
+    try {
+      const res = await fetch('/api/admin/sync-precios-tableros', { method: 'POST' });
+      const body = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) {
+        const failed = Array.isArray(body.failed) ? body.failed.length : 0;
+        setSyncMsg({ tipo: 'error', texto: typeof body.error === 'string' ? body.error : `La sincronización falló${failed ? ` (${failed} ítem(s))` : ''}.` });
+        return;
+      }
+      const updated = Array.isArray(body.updated) ? body.updated.length : 0;
+      const skipped = Array.isArray(body.skipped) ? body.skipped.length : 0;
+      setSyncMsg({ tipo: 'ok', texto: `Sincronizados ${updated} tablero(s)${skipped ? `, ${skipped} omitido(s)` : ''}.` });
+      router.refresh();
+    } catch (e) {
+      setSyncMsg({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo sincronizar.' });
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  function valorVisible(r: Row, f: Field): unknown {
+    if (tabla === 'cot_tableros' && r.sap_overlay) {
+      if (f.key === 'precio_m2') return r.sap_precio_m2;
+      if (f.key === 'precio_real') return r.sap_precio_real;
+    }
+    return r[f.key];
+  }
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200">
-      <div className="flex items-center justify-between p-4 border-b border-slate-100">
+      <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-100">
         <input
           placeholder="Buscar…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm w-64 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:border-slate-900"
         />
-        <button
-          onClick={startAdd}
-          className="rounded-lg bg-slate-900 text-white px-4 py-1.5 text-sm font-medium hover:bg-slate-800 transition-colors shadow-sm"
-        >
-          + Agregar
-        </button>
+        <div className="flex items-center gap-2">
+          {tabla === 'cot_tableros' && (
+            <button
+              type="button"
+              onClick={sincronizarPrecios}
+              disabled={syncing}
+              className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition-colors"
+            >
+              {syncing ? 'Sincronizando…' : 'Sincronizar'}
+            </button>
+          )}
+          <button
+            onClick={startAdd}
+            className="rounded-lg bg-slate-900 text-white px-4 py-1.5 text-sm font-medium hover:bg-slate-800 transition-colors shadow-sm"
+          >
+            + Agregar
+          </button>
+        </div>
       </div>
+      {tabla === 'cot_tableros' && syncMsg && (
+        <p className={`px-4 py-2 text-sm ${syncMsg.tipo === 'ok' ? 'text-emerald-700 bg-emerald-50' : 'text-red-700 bg-red-50'}`}>
+          {syncMsg.texto}
+        </p>
+      )}
 
       {editing && !editing.id ? (
         <div className="border-b border-slate-200">
@@ -384,8 +433,15 @@ function CatalogManager({ tabla, fields, rows }: { tabla: CatalogoTabla; fields:
                                 —
                               </span>
                             )
-                          ) : f.type === 'number' && r[f.key] != null && r[f.key] !== '' ? (
-                            Number(r[f.key]).toLocaleString('es-CO')
+                          ) : f.type === 'number' && valorVisible(r, f) != null && valorVisible(r, f) !== '' ? (
+                            <div>
+                              <div>{Number(valorVisible(r, f)).toLocaleString('es-CO')}</div>
+                              {tabla === 'cot_tableros' && f.key === 'precio_real' && r.sap_overlay && r.sap_precio_actualizado_en ? (
+                                <div className="text-[10px] font-sans font-normal text-slate-400 mt-0.5">
+                                  SAP {new Date(String(r.sap_precio_actualizado_en)).toLocaleString('es-CO')}
+                                </div>
+                              ) : null}
+                            </div>
                           ) : (
                             <div
                               className="max-w-[180px] truncate"
