@@ -233,8 +233,9 @@ registro y una operación elegible SharePoint en una transacción. El trigger
 existente asigna `codigo` antes de devolver la fila. La Server Action invoca la
 Edge Function `crear-carpeta-sharepoint`, que valida la sesión, correo Auth
 confirmado y propiedad, reclama la operación con bloqueo atómico, crea la
-jerarquía `Proyectos Exterior / correo / referencia - proyecto - cliente` con
-Microsoft Graph y persiste `webUrl` en `link_carpeta_sharepoint`. La función
+carpeta `referencia - proyecto - cliente` directo dentro de
+`SHAREPOINT_FOLDER_ID` (`CEFI/Proyectos Exterior`) con Microsoft Graph, sin
+subcarpeta del correo, y persiste `webUrl` en `link_carpeta_sharepoint`. La función
 solo consume operaciones que nacieron en esa inserción; las importaciones y
 ediciones no crean filas en el ledger. `cotizaciones.ts` no programa carpetas.
 

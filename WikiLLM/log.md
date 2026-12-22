@@ -3642,3 +3642,7 @@ El alta CEFI guardaba el registro y ocultaba el error Graph como carpeta pendien
 ## [2026-12-22] update | Imports estáticos de la Edge Function SharePoint
 
 `crear-carpeta-sharepoint` vuelve a importar de forma estática `@supabase/supabase-js` y `_shared/sharepoint.ts`. Los `await import(variable)` impedían el arranque en Supabase. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Carpeta SharePoint directa en Proyectos Exterior
+
+La carpeta `referencia - proyecto - cliente` se crea directo en `SHAREPOINT_FOLDER_ID`, sin subcarpeta del correo. Se conserva la reutilización por `drive_item_id` y el rechazo de un nombre existente sin asociación. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
