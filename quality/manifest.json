@@ -269,7 +269,8 @@
         "tests/ubicacion-cotizacion.test.ts",
         "tests/valores-cotizacion.test.ts",
         "tests/versiones.test.ts",
-        "scripts/reparar-svfdh-herrajes.ts"
+        "scripts/reparar-svfdh-herrajes.ts",
+        "scripts/link_existing_sharepoint_folders.ts"
       ],
       "tests": [
         "tests/catalogo-paginado.test.ts",

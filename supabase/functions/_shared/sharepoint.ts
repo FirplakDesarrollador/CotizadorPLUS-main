@@ -46,9 +46,11 @@ export async function crearJerarquiaSharePoint(
   entrada: EntradaCarpetaSharePoint,
   fetcher: typeof fetch = fetch,
   existingProjectItemId: string | null = null,
+  opciones: { usarCarpetaCorreo?: boolean } = {},
 ): Promise<GraphFolder> {
   const projectName = nombreCarpetaSharePoint(entrada);
   if (!projectName) throw new Error('El registro no tiene una referencia válida.');
+  const usarCarpetaCorreo = opciones.usarCarpetaCorreo !== false;
   const email = emailVerificado.trim().toLocaleLowerCase('en-US');
   const userFolderName = sanearSegmento(email, 'usuario');
   const tokenResponse = await fetcher(`https://login.microsoftonline.com/${encodeURIComponent(config.tenantId)}/oauth2/v2.0/token`, {
@@ -103,16 +105,20 @@ export async function crearJerarquiaSharePoint(
     return { id: String(created.data.id), name, webUrl: typeof created.data.webUrl === 'string' ? created.data.webUrl : null, parentId };
   };
 
-  const userFolder = await folderChild(config.parentFolderId, userFolderName, true);
+  let parentId = config.parentFolderId;
+  if (usarCarpetaCorreo) {
+    const userFolder = await folderChild(config.parentFolderId, userFolderName, true);
+    parentId = userFolder.id;
+  }
   if (existingProjectItemId) {
     const existing = await graph(`https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(config.driveId)}/items/${encodeURIComponent(existingProjectItemId)}?$select=id,name,webUrl,parentReference,folder`);
     const item = existing.data as GraphItem | null;
-    if (!existing.response.ok || item?.id !== existingProjectItemId || item.name !== projectName || item.parentReference?.id !== userFolder.id || !item.folder) {
+    if (!existing.response.ok || item?.id !== existingProjectItemId || item.name !== projectName || item.parentReference?.id !== parentId || !item.folder) {
       throw new Error('La carpeta previamente asociada ya no coincide con el registro.');
     }
-    return { id: existingProjectItemId, name: projectName, webUrl: typeof item.webUrl === 'string' ? item.webUrl : null, parentId: userFolder.id };
+    return { id: existingProjectItemId, name: projectName, webUrl: typeof item.webUrl === 'string' ? item.webUrl : null, parentId };
   }
-  return await folderChild(userFolder.id, projectName, false);
+  return await folderChild(parentId, projectName, false);
 }
 
 export function validarUrlSharePoint(value: string | null): value is string {

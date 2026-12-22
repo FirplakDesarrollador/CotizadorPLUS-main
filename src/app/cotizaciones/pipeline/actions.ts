@@ -61,6 +61,35 @@ export async function reintentarCarpetaPipelineAction(id: string): Promise<{ ok:
   }
 }
 
+export async function crearCarpetaPipelineAction(id: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+  try {
+    const { user } = await getUserAndRole();
+    if (!user) throw new Error('No autenticado.');
+    const sb = await createClient();
+    const { data, error } = await sb.functions.invoke('crear-carpeta-sharepoint', { body: { pipelineId: id, ubicacion: 'raiz' } });
+    let detail = '';
+    if (error) {
+      const context = (error as { context?: unknown }).context;
+      if (context && typeof (context as { json?: unknown }).json === 'function') {
+        try {
+          const body = await (context as Response).json() as { error?: unknown } | null;
+          if (typeof body?.error === 'string') detail = body.error.slice(0, 300);
+        } catch {
+          // La respuesta de error no trae JSON; se usa el mensaje genérico.
+        }
+      }
+    }
+    const url = typeof data?.url === 'string' ? data.url : '';
+    if (error || data?.ok !== true || !/^https:\/\/[^\s]+$/i.test(url)) {
+      throw new Error(detail || (data?.ok !== true && typeof data?.error === 'string' ? data.error : '') || 'No se pudo crear la carpeta SharePoint.');
+    }
+    revalidatePath('/cotizaciones');
+    return { ok: true, url };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'No se pudo crear la carpeta SharePoint.' };
+  }
+}
+
 export async function eliminarPipelineAction(id: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const { user, rol } = await getUserAndRole();

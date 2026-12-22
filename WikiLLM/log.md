@@ -3609,22 +3609,22 @@ plantillas PDF, importes persistidos ni cotizaciones existentes. Ver
 
 Registro CEFI elimina Link de documentos y Adjunto (URL), renumera los campos
 restantes del 1 al 23 y muestra el aviso de futura carpeta. Guardar registro no
-crea a�n carpetas. Pipeline incorpora el campo editable/abrible
-`link_carpeta_sharepoint`, con migraci�n 0292. Ver
+crea a�n carpetas. Pipeline incorpora el campo editable/abrible
+`link_carpeta_sharepoint`, con migraci�n 0292. Ver
 [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
 
-## [2026-12-21] update | Eliminaci�n confirmada de registros Pipeline
+## [2026-12-21] update | Eliminaci�n confirmada de registros Pipeline
 
-El Pipeline muestra Eliminar despu�s de Ver detalle para el propietario y
-administradores, solicita confirmaci�n y valida permisos en servidor. La acci�n
+El Pipeline muestra Eliminar despu�s de Ver detalle para el propietario y
+administradores, solicita confirmaci�n y valida permisos en servidor. La acci�n
 borra solo la fila de Pipeline; las cotizaciones vinculadas se conservan y quedan
 sin referencia de origen. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
 
-## [2026-12-21] update | Liberaci�n de la referencia 26106
+## [2026-12-21] update | Liberaci�n de la referencia 26106
 
-Con autorizaci�n del usuario se elimin� la fila Pipeline 26106 (Liz) y la
-cotizaci�n vinculada con esa misma referencia. Se verific� cero coincidencias
-restantes en ambas tablas y m�ximo num�rico 26xxx igual a 26105, por lo que 26106
+Con autorizaci�n del usuario se elimin� la fila Pipeline 26106 (Liz) y la
+cotizaci�n vinculada con esa misma referencia. Se verific� cero coincidencias
+restantes en ambas tablas y m�ximo num�rico 26xxx igual a 26105, por lo que 26106
 queda como siguiente consecutivo. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
 
 ## [2026-12-22] update | Integración SharePoint desde alta CEFI
@@ -3634,3 +3634,19 @@ La alta CEFI crea una operación elegible en transacción, invoca la Edge Functi
 ## [2026-12-22] update | Diagnóstico de alta en rama LIz
 
 La acción identifica el RPC de registro ausente y explica que la migración 0293 debe aplicarse al backend de pruebas; conserva el guardado sin invocar SharePoint cuando el insert no se confirma.
+
+## [2026-12-22] update | Enlaces a carpetas SharePoint existentes en Pipeline
+
+`scripts/link_existing_sharepoint_folders.ts` vincula con `service_role` y verifica la columna `link_carpeta_sharepoint` de nueve registros históricos (26099, 26098, 26095, 26094, 26092, 26090, 26089, 26088 y 26087) con carpetas SharePoint ya existentes, sin usar Microsoft Graph ni el ledger de operaciones. El script admite modo plan y `--apply`, exige coincidencia única de referencia y nombre de proyecto normalizado, y fue añadido al manifiesto de calidad en `lane:pricing-db`. Respaldo previo local en `.tmp/sharepoint-link-backup-1797965772982.json`. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Enlace SharePoint de la referencia 26104
+
+Se verificó que 26104 existe una sola vez en `cot_pipeline` (`Bambue ET II`, cliente Colpatria) con `link_carpeta_sharepoint` nulo y sin fila en el ledger de operaciones. La carpeta `26104 - Colpatria  - Bambue ET II` se identificó desde el parámetro `id` del enlace previo en `link_documentos`; se añadió al script de enlaces existentes, se respaldó la fila en `.tmp/sharepoint-link-backup-26104-1797966914195.json` y se guardó y verificó el enlace releyendo la fila. El modo plan final reporta 10/10 ya vinculados sin fallos. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Auditoría y enlaces SharePoint de 26101, 26102 y 26105
+
+Se auditaron los 454 registros de `cot_pipeline`: además de 26104, se detectaron 26101, 26102 y 26105 con carpeta existente en `Proyectos Exterior` según `link_documentos` (y `adjunto_url`) y con `link_carpeta_sharepoint` nulo. Las tres carpetas coinciden con la referencia de cada fila; se respaldaron en `.tmp/sharepoint-link-backup-extra-1797967444936.json`, se añadieron al script y se guardaron y verificaron releyendo cada fila. El modo plan final reporta 13/13 ya vinculados sin fallos. Queda pendiente una fila borrador sin `codigo` (`Corteza Torre 1`, ingeurbe) que apunta a la carpeta `26103 - ingeurbe - Corteza Torre 1 y Torre 2`, porque no cumple la coincidencia única de `codigo`. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | Botón Crear y Abrir carpeta en Pipeline
+
+La columna `Carpeta SharePoint` del Pipeline muestra un botón `Crear` cuando el registro no tiene enlace y un botón `Abrir carpeta` para todos los enlaces existentes; al crear, la celda cambia a `Abrir carpeta` sin abrir el modal de detalle. La Server Action `crearCarpetaPipelineAction` invoca la Edge Function `crear-carpeta-sharepoint` con `ubicacion: 'raiz'` para crear la carpeta directamente bajo `SHAREPOINT_FOLDER_ID` (`Proyectos Exterior`); la Edge autoriza propietario o admin, es idempotente con enlaces existentes y habilita perezosamente el ledger de operaciones para registros históricos. El alta CEFI conserva la jerarquía `Proyectos Exterior / correo / carpeta`. Pruebas enfocadas de Pipeline y Graph añadidas; falta desplegar la Edge Function para operar online. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).

@@ -234,9 +234,11 @@ existente asigna `codigo` antes de devolver la fila. La Server Action invoca la
 Edge Function `crear-carpeta-sharepoint`, que valida la sesión, correo Auth
 confirmado y propiedad, reclama la operación con bloqueo atómico, crea la
 jerarquía `Proyectos Exterior / correo / referencia - proyecto - cliente` con
-Microsoft Graph y persiste `webUrl` en `link_carpeta_sharepoint`. La función
-solo consume operaciones que nacieron en esa inserción; las importaciones y
-ediciones no crean filas en el ledger. `cotizaciones.ts` no programa carpetas.
+Microsoft Graph y persiste `webUrl` en `link_carpeta_sharepoint`. En el alta, la
+función solo consume operaciones que nacieron en esa inserción; las
+importaciones y ediciones no crean filas en el ledger. La creación manual desde
+Pipeline puede habilitar perezosamente una fila para registros históricos (ver
+abajo). `cotizaciones.ts` no programa carpetas.
 
 La migración `0293_pipeline_sharepoint_operaciones` crea el ledger vacío, sin
 backfill. El estado fallido se puede reintentar desde el aviso del formulario;
@@ -249,6 +251,56 @@ Si el PostgREST no encuentra `cot_registrar_pipeline_cefi`, la Server Action
 identifica que falta la migración `0293` en ese backend y no intenta invocar la
 Edge Function.
 `link_documentos` y `adjunto_url` históricos permanecen en la base.
+
+### Creación manual desde Pipeline (2026-12-22)
+
+En la tabla del Pipeline, la celda `Carpeta SharePoint` muestra un botón
+`Crear` cuando el registro no tiene enlace válido (en lugar de `Sin dato`). El
+botón llama a la Server Action `crearCarpetaPipelineAction`, que exige sesión e
+invoca la Edge Function `crear-carpeta-sharepoint` con
+`{ pipelineId, ubicacion: 'raiz' }`; mientras procesa muestra `Creando…` y un
+error en línea por fila si falla. Al responder con una URL HTTPS, la celda
+cambia de inmediato a un botón `Abrir carpeta` y refresca la vista; los
+registros que ya tenían enlace también muestran `Abrir carpeta` como botón.
+Los clics de la celda SharePoint no abren el modal de detalle.
+
+La Edge Function autoriza al propietario (`creado_por`) o a un administrador
+(`cot_perfiles.rol = 'admin'`), devuelve de forma idempotente el enlace
+existente si ya lo hay y, para registros históricos sin fila en el ledger,
+crea perezosamente la fila de `cot_pipeline_sharepoint_operaciones` con
+`service_role` antes de usar los RPC de reclamación y cierre. Con
+`ubicacion: 'raiz'` la carpeta se crea directamente bajo
+`SHAREPOINT_FOLDER_ID` (`Proyectos Exterior`), como las carpetas existentes;
+el alta CEFI y el reintento del formulario conservan la jerarquía
+`Proyectos Exterior / correo / referencia - proyecto - cliente`. El despliegue
+de la Edge Function es necesario para que el modo raíz y la habilitación
+perezosa operen online.
+
+### Enlace de carpetas existentes (2026-12-22)
+
+`scripts/link_existing_sharepoint_folders.ts` vincula con `service_role` la
+columna `link_carpeta_sharepoint` de trece registros históricos con carpetas
+que ya existían en SharePoint, sin pasar por Microsoft Graph ni crear filas en
+el ledger de operaciones. Solo acepta coincidencia única de `codigo` y de
+`nombre_proyecto` normalizado, omite filas con otro enlace y no sobrescribe;
+funciona en modo plan por defecto o con `--apply`, y verifica cada escritura
+releyendo la fila. Enlaces aplicados y verificados: 26104, 26105, 26102, 26101,
+26099, 26098, 26095, 26094, 26092, 26090, 26089, 26088 y 26087. La carpeta se
+identificó desde el enlace guardado en `link_documentos` (parámetro `id` o ruta
+directa a `Proyectos Exterior`): en 26104 fue
+`26104 - Colpatria  - Bambue ET II`; en 26101, `26101 - Related Urban
+Construction - Liberty Square Phase VI - BLDG 1-2`; en 26102,
+`26102 - Contructora Flormorado S.A.S - PLAYA ESCONDIDA`; y en 26105,
+`26105 - WSD - of Brooksville`. Respaldos previos locales en
+`.tmp/sharepoint-link-backup-26104-1797966914195.json`,
+`.tmp/sharepoint-link-backup-extra-1797967444936.json` y
+`.tmp/sharepoint-link-backup-1797965772982.json`.
+
+Queda sin enlazar una fila borrador sin `codigo` (`Corteza Torre 1`, cliente
+`ingeurbe`, id `5917b01d-1d18-46ae-9396-11cf98f7c1a2`) cuyo `link_documentos` y
+`adjunto_url` apuntan a la carpeta
+`26103 - ingeurbe - Corteza Torre 1 y Torre 2`: no cumple la coincidencia única
+de `codigo` y requiere revisión antes de asignarle referencia o enlace.
 
 ## Eliminación de oportunidades
 

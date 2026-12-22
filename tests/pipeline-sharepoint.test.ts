@@ -5,6 +5,8 @@ import Module, { createRequire } from 'node:module';
 let order: string[] = [];
 let insertResult: { data: unknown; error: unknown } = { data: { id: 'nuevo', codigo: '26123' }, error: null };
 let invokeError: unknown = null;
+let lastInvoke: unknown = null;
+let raizResult: { data: unknown; error: unknown } = { data: null, error: null };
 const loader = Module as unknown as { _load: (id: string, ...args: unknown[]) => unknown };
 const original = loader._load;
 loader._load = function (id, ...args) {
@@ -14,7 +16,13 @@ loader._load = function (id, ...args) {
   if (name.includes('/lib/auth')) return { getUserAndRole: async () => ({ user: { id: 'usuario-1' }, rol: 'vendedor' }) };
   if (name.includes('/lib/supabase/server')) return { createClient: async () => ({
     rpc: (fn: string, args: unknown) => ({ single: async () => { order.push(`rpc:${fn}`); assert.ok(args); return insertResult; } }),
-    functions: { invoke: async (fn: string, options: unknown) => { order.push(`edge:${fn}`); assert.deepEqual(options, { body: { pipelineId: 'nuevo' } }); return { data: invokeError ? null : { ok: true }, error: invokeError }; } },
+    functions: { invoke: async (fn: string, options: unknown) => {
+      order.push(`edge:${fn}`); lastInvoke = options;
+      const body = (options as { body?: { ubicacion?: unknown } } | null)?.body;
+      if (body?.ubicacion === 'raiz') return raizResult;
+      assert.deepEqual(options, { body: { pipelineId: 'nuevo' } });
+      return { data: invokeError ? null : { ok: true }, error: invokeError };
+    } },
   }) };
   return original.call(this, id, ...args);
 };
@@ -56,4 +64,25 @@ test('un RPC ausente explica que la migración de la rama no está aplicada', as
   assert.equal(result.ok, false);
   assert.match(result.error ?? '', /migración 0293/);
   assert.deepEqual(order, ['rpc:cot_registrar_pipeline_cefi']);
+});
+
+test('Crear desde Pipeline invoca la Edge Function con ubicacion raiz y devuelve la URL', async () => {
+  order = []; lastInvoke = null;
+  raizResult = { data: { ok: true, url: 'https://tenant.sharepoint.com/sites/CEMAHOME/Proyectos%20Exterior/26123' }, error: null };
+  const result = await actions.crearCarpetaPipelineAction('fila-1');
+  assert.deepEqual(result, { ok: true, url: 'https://tenant.sharepoint.com/sites/CEMAHOME/Proyectos%20Exterior/26123' });
+  assert.deepEqual(order, ['edge:crear-carpeta-sharepoint']);
+  assert.deepEqual(lastInvoke, { body: { pipelineId: 'fila-1', ubicacion: 'raiz' } });
+});
+
+test('Crear desde Pipeline conserva el detalle del error y rechaza URLs sin HTTPS', async () => {
+  raizResult = { data: null, error: { context: { json: async () => ({ error: 'No se pudo crear la carpeta SharePoint: Conflicto de nombre' }) } } };
+  const failed = await actions.crearCarpetaPipelineAction('fila-1');
+  assert.equal(failed.ok, false);
+  assert.match(failed.error ?? '', /Conflicto de nombre/);
+
+  raizResult = { data: { ok: true, url: 'http://tenant.sharepoint.com/carpeta' }, error: null };
+  const insecure = await actions.crearCarpetaPipelineAction('fila-1');
+  assert.equal(insecure.ok, false);
+  assert.match(insecure.error ?? '', /No se pudo crear la carpeta SharePoint/);
 });
