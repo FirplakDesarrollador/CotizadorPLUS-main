@@ -227,6 +227,7 @@
         "src/lib/pipeline*.ts",
         "src/lib/pipeline*.mjs",
         "src/lib/sharepoint-graph.ts",
+        "src/lib/sharepoint-carpeta.ts",
         "supabase/config.toml",
         "supabase/functions/**",
         "src/lib/precios-tableros.ts",

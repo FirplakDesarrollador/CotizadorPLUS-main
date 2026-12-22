@@ -3634,3 +3634,7 @@ La alta CEFI crea una operación elegible en transacción, invoca la Edge Functi
 ## [2026-12-22] update | Diagnóstico de alta en rama LIz
 
 La acción identifica el RPC de registro ausente y explica que la migración 0293 debe aplicarse al backend de pruebas; conserva el guardado sin invocar SharePoint cuando el insert no se confirma.
+
+## [2026-12-22] update | Causa real del fallo de carpeta SharePoint
+
+El alta CEFI guardaba el registro y ocultaba el error Graph como carpeta pendiente. El ledger registró HTTP 403 accessDenied al listar bibliotecas del sitio. El aviso y el reintento muestran ahora la causa sanitizada; si el sitio no se puede listar pero la carpeta padre sí es accesible, la creación continúa. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).

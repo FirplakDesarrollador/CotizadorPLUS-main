@@ -44,6 +44,50 @@ test('un conflicto de nombre de proyecto no se adopta sin asociación verificabl
   await assert.rejects(() => graph.crearJerarquiaSharePoint(config, 'usuario@firplak.com', { referencia: 'CEFI-001', proyecto: 'Cocina', cliente: 'Cliente' }, fetcher), /asociación verificable/);
 });
 
+test('normaliza una URL de sitio SharePoint al identificador hostname:/ruta', () => {
+  assert.equal(graph.normalizarSiteIdSharePoint('https://tenant.sharepoint.com/sites/Proyectos'), 'tenant.sharepoint.com:/sites/Proyectos');
+  assert.equal(graph.normalizarSiteIdSharePoint('tenant.sharepoint.com,site-guid,web-guid'), 'tenant.sharepoint.com,site-guid,web-guid');
+});
+
+test('si Graph niega listar bibliotecas del sitio, continúa cuando la carpeta padre es accesible', async () => {
+  const calls: string[] = [];
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    calls.push(`${init?.method ?? 'GET'} ${url}`);
+    if (url.includes('login.microsoftonline.com')) return json(200, { access_token: 'token-test' });
+    if (url.includes('/sites/site-test/drives?')) return json(403, { error: { code: 'accessDenied' } });
+    if (url.includes('/drives/drive-test/items/base-test?')) return json(200, { id: 'base-test', folder: {}, parentReference: { driveId: 'drive-test' } });
+    if (url.includes('/items/base-test/children?')) return json(200, { value: [] });
+    if (url.endsWith('/items/base-test/children')) return json(201, { id: 'user-folder', name: 'usuario@firplak.com', webUrl: 'https://tenant.sharepoint.com/u', folder: {} });
+    if (url.includes('/items/user-folder/children?')) return json(200, { value: [] });
+    if (url.endsWith('/items/user-folder/children')) return json(201, { id: 'project-folder', name: 'CEFI-001 - Cocina - Cliente', webUrl: 'https://tenant.sharepoint.com/p', folder: {} });
+    throw new Error('URL de prueba inesperada');
+  }) as typeof fetch;
+  const result = await graph.crearJerarquiaSharePoint(config, 'usuario@firplak.com', { referencia: 'CEFI-001', proyecto: 'Cocina', cliente: 'Cliente' }, fetcher);
+  assert.equal(result.id, 'project-folder');
+  assert.ok(calls.some((call) => call.includes('/items/base-test?')));
+});
+
+test('un 403 de Graph explica el permiso de aplicación sin filtrar secretos', async () => {
+  const fetcher = (async (input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('login.microsoftonline.com')) return json(200, { access_token: 'token-test' });
+    if (url.includes('/sites/site-test/drives?')) return json(403, { error: { code: 'accessDenied', message: 'secret-test should not leak' } });
+    if (url.includes('/drives/drive-test/items/base-test?')) return json(403, { error: { code: 'accessDenied' } });
+    throw new Error('URL de prueba inesperada');
+  }) as typeof fetch;
+  await assert.rejects(
+    () => graph.crearJerarquiaSharePoint(config, 'usuario@firplak.com', { referencia: 'CEFI-001', proyecto: 'Cocina', cliente: 'Cliente' }, fetcher),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /HTTP 403, accessDenied/);
+      assert.match(error.message, /Files\.ReadWrite\.All|Sites\.ReadWrite\.All|Sites\.Selected/);
+      assert.doesNotMatch(error.message, /secret-test/);
+      return true;
+    },
+  );
+});
+
 test('URL solo se considera válida si es HTTPS de SharePoint', () => {
   assert.equal(graph.validarUrlSharePoint('https://tenant.sharepoint.com/sites/carpeta'), true);
   assert.equal(graph.validarUrlSharePoint('http://tenant.sharepoint.com/folder'), false);
