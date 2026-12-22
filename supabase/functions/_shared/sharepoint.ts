@@ -82,8 +82,9 @@ export async function crearJerarquiaSharePoint(
 ): Promise<GraphFolder> {
   const projectName = nombreCarpetaSharePoint(entrada);
   if (!projectName) throw new Error('El registro no tiene una referencia válida.');
-  const email = emailVerificado.trim().toLocaleLowerCase('en-US');
-  const userFolderName = sanearSegmento(email, 'usuario');
+  // El correo se conserva en la firma por compatibilidad con la Edge Function;
+  // la carpeta del proyecto se crea directo en SHAREPOINT_FOLDER_ID.
+  void emailVerificado;
   const tokenResponse = await fetcher(`https://login.microsoftonline.com/${encodeURIComponent(config.tenantId)}/oauth2/v2.0/token`, {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, scope: 'https://graph.microsoft.com/.default', grant_type: 'client_credentials' }),
@@ -143,8 +144,8 @@ export async function crearJerarquiaSharePoint(
       method: 'POST', body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }),
     });
     if (!created.response.ok || !created.data || typeof created.data.id !== 'string') {
-      // Re-list after conflict to handle two concurrent creators of the same
-      // per-user folder. Project folder ownership is checked by its operation row.
+      // Re-list after conflict only when reuse is allowed. Project folder
+      // ownership is checked by its operation row, not by a matching name.
       if (created.response.status === 409) {
         const items = await listFolders(parentId);
         const match = items.find((item) => item.name === name && item.folder && typeof item.id === 'string');
@@ -155,16 +156,15 @@ export async function crearJerarquiaSharePoint(
     return { id: String(created.data.id), name, webUrl: typeof created.data.webUrl === 'string' ? created.data.webUrl : null, parentId };
   };
 
-  const userFolder = await folderChild(config.parentFolderId, userFolderName, true);
   if (existingProjectItemId) {
     const existing = await graph(`https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(config.driveId)}/items/${encodeURIComponent(existingProjectItemId)}?$select=id,name,webUrl,parentReference,folder`);
     const item = existing.data as GraphItem | null;
-    if (!existing.response.ok || item?.id !== existingProjectItemId || item.name !== projectName || item.parentReference?.id !== userFolder.id || !item.folder) {
+    if (!existing.response.ok || item?.id !== existingProjectItemId || item.name !== projectName || item.parentReference?.id !== config.parentFolderId || !item.folder) {
       throw new Error('La carpeta previamente asociada ya no coincide con el registro.');
     }
-    return { id: existingProjectItemId, name: projectName, webUrl: typeof item.webUrl === 'string' ? item.webUrl : null, parentId: userFolder.id };
+    return { id: existingProjectItemId, name: projectName, webUrl: typeof item.webUrl === 'string' ? item.webUrl : null, parentId: config.parentFolderId };
   }
-  return await folderChild(userFolder.id, projectName, false);
+  return await folderChild(config.parentFolderId, projectName, false);
 }
 
 export function validarUrlSharePoint(value: string | null): value is string {
