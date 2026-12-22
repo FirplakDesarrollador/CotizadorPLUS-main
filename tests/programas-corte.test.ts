@@ -12,11 +12,18 @@ const pz = (etiqueta: string, largoMm: number, anchoMm: number, cantidad: number
   ({ id: etiqueta, etiqueta, largoMm, anchoMm, cantidad, girable });
 const conf = (extra: Record<string, unknown> = {}) =>
   normalizarConfig({ ...CONFIG_OPTIMIZADOR_DEFAULT, iteraciones: 20, tiempoMaxMs: 0, ...extra });
+// Varias pruebas parten del mismo esquema: se resuelve una vez y cada una recibe su copia.
+const planes = new Map<string, EsquemaMaterial['plan']>();
+const planDe = (piezas: PiezaCorte[], cfg: ConfigOptimizador) => {
+  const clave = JSON.stringify([piezas, cfg]);
+  if (!planes.has(clave)) planes.set(clave, optimizarMaterial(piezas, LAMINA, cfg));
+  return structuredClone(planes.get(clave)!);
+};
 const material = (nombre: string, piezas: PiezaCorte[], cfg: ConfigOptimizador, extra: Partial<EsquemaMaterial> = {}): MaterialDia => ({
   material: nombre, cortes: CORTES_CERO,
   esquema: {
     material: nombre, proveedor: 'CHINO', espesorMm: 15, laminasPorPila: 4, textura: 'Soft',
-    girable: piezas.every((p) => p.girable), plan: optimizarMaterial(piezas, LAMINA, cfg), ...extra,
+    girable: piezas.every((p) => p.girable), plan: planDe(piezas, cfg), ...extra,
   },
 });
 // Las del pantallazo de planta.

@@ -1,10 +1,10 @@
 import 'server-only';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from './supabase/server';
 import {
   calcularMueble, derivarVars, toInches, normCalibre,
   type Dims, type UnidadDim, type Regla, type Pieza, type HerrajePlantilla,
   type Breakdown,
-} from '@/lib/engine';
+} from './engine';
 
 export type CotizarInput = {
   tipoId: string;

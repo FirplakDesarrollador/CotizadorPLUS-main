@@ -157,3 +157,7 @@ queda 8 mm más corto que el riel.
 Cuando el espacio inferior de gaveta supera 190 mm, el trasero se corta a
 183 mm y el motor agrega un par de barras estabilizadoras. En huecos de 190 mm o
 menos, el trasero se mantiene bajo (68 mm Tandem; 80 mm FE) y no agrega barras.
+
+## Líneas guardadas sin `Alto MW`
+
+Al agregar o editar, `Alto MW` es obligatorio. Las líneas anteriores a ese campo se recalculan (cambio de TRM, materiales, HDR) con `altoMwHistorico`, que conserva la cara inferior del fijo en `224,93 - TR/2` mm. `inputDesdeLinea` lo activa; `agregarLinea` y `editarLineaConDetalle` lo descartan. No se inventa el alto: hay que confirmarlo al editar el módulo.

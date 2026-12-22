@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
-import { getUserAndRole } from '@/lib/auth';
-import { getTiposBasic } from '@/lib/diseno';
-import { createClient } from '@/lib/supabase/server';
-import AppHeader from '@/components/AppHeader';
+import { getUserAndRole } from '../../../lib/auth';
+import { getTiposBasic } from '../../../lib/diseno';
+import { createClient } from '../../../lib/supabase/server';
+import AppHeader from '../../../components/AppHeader';
 import DisenoEditor from './DisenoEditor';
 
 export default async function DisenoPage() {

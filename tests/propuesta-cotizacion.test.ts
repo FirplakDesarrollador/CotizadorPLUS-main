@@ -199,3 +199,24 @@ test('isla y baño usan parámetros separados y el refuerzo agrega superficie si
   cerca(enFabrica.costoUsd - enObra.costoUsd, 3 * material.hueco);
   cerca(enFabrica.precioUsd - enObra.precioUsd, 3 * material.hueco / (1 - p.margenAcabados / 100));
 });
+
+test('el resumen suma a cada área sus herrajes/otros y cuadra con el total antes de IVA', () => {
+  // Constructora A+C: cocina de $ 1.328.575 en muebles más PATA10-NOZÓCALO y HSO567-02.
+  const mueble: LineaPropuesta = { id: 'm', cantidad: 1, codigo_modulo: 'BOMH', precio_total_cop: 1328575.09, precio_total_usd: 332.14 };
+  const pata: LineaPropuesta = { id: 'p', cantidad: 1, codigo_modulo: 'PATA10-NOZÓCALO', precio_total_cop: 58356.92307692308, precio_total_usd: 14.59, config: { clasificacionPdf: 'herrajes_otros', material: { tipo: 'herraje', codigo: 'PATA10-NOZÓCALO', cantidad: 8, precioUnitarioCop: 4000 } } };
+  const bisagra: LineaPropuesta = { id: 'b', cantidad: 1, codigo_modulo: 'HSO567-02', precio_total_cop: 52020, precio_total_usd: 13.01, config: { clasificacionPdf: 'herrajes_otros', material: { tipo: 'herraje', codigo: 'HSO567-02', cantidad: 4, precioUnitarioCop: 7000 } } };
+  const r = separarPropuesta([
+    { nombre: 'Cocina 180x60 cm + Horno.', cantidad: 1, lineas: [mueble, pata, bisagra] },
+    { nombre: 'Baño', cantidad: 3, lineas: [{ ...mueble, id: 'm2', precio_total_cop: 100, precio_total_usd: 0.1 }] },
+    { nombre: 'Solo herrajes', cantidad: 2, lineas: [{ ...pata, id: 'p2' }] },
+  ]);
+  assert.deepEqual(r.resumenAreas.map(a => [a.nombre, a.cantidad, a.conAdicionales, Math.round(a.unitCop), Math.round(a.totalCop)]), [
+    ['Cocina 180x60 cm + Horno.', 1, true, 1438952, 1438952],
+    ['Baño', 3, false, 100, 300],
+    ['Solo herrajes', 2, true, 58357, 116714],
+  ]);
+  assert.ok(Math.abs(r.resumenAreas.reduce((s, a) => s + a.totalCop, 0) - r.totalCop) < 1e-6, 'las filas suman el total, sin contar dos veces');
+  assert.ok(Math.abs(r.resumenAreas.reduce((s, a) => s + a.totalUsd, 0) - r.totalUsd) < 1e-9);
+  assert.deepEqual(r.muebles[0].lineas.map(l => l.id), ['m'], 'la programación de módulos sigue sin los herrajes');
+  assert.equal(r.adicionales.length, 3, 'y siguen listados en Herrajes / otros');
+});

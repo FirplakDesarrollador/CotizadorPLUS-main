@@ -5,7 +5,7 @@ import {
   crearCotizacion, agregarLinea, editarLinea, eliminarLinea, eliminarCotizacion, actualizarCotizacion,
   crearCocina, actualizarCocina, eliminarCocina,
   type AgregarLineaInput,
-} from '@/lib/cotizaciones';
+} from '../../lib/cotizaciones';
 
 export async function crearCotizacionAction(formData: FormData) {
   const nombre = String(formData.get('nombre') || 'Cotización');

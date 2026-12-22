@@ -3533,3 +3533,19 @@ Ritmo diario respetado, un solo plan de días, esquemas siempre cortables, cota 
 ## [2026-12-18] update | Sin subtotal de muebles en el resumen del PDF
 
 Se retiró la fila “Subtotal muebles con herrajes incorporados” de la plantilla FIRPLAK en español e inglés. Los totales no cambian. Ver [plantilla_propuesta_firplak.md](wiki/plantilla_propuesta_firplak.md).
+
+## [2026-12-18] update | No se guardan módulos con piezas sin tamaño
+
+Agregar o editar un módulo se rechaza si alguna pieza queda con medida 0. Ver [reglas_fabricacion_y_edicion_individual.md](wiki/reglas_fabricacion_y_edicion_individual.md).
+
+## [2026-12-18] update | BMW-1 sin Alto MW se recalcula y WLD de MALECÓN 72 corregidos
+
+Las líneas BMW-1 antiguas ya no fallan al recalcular. En MALECÓN 72 (Cocina Tipo XL) dos WLD pasaron de 0,35 a 35 cm de profundidad: USD 48,10 → 88,93 y 26,30 → 54,38 por unidad. Ver [bmw_1_hoja_real.md](wiki/bmw_1_hoja_real.md).
+
+## [2026-12-21] update | Copias de respaldo -isazaale sin alias @/
+
+`tsconfig.json` excluye `**/*-isazaale.*`, así que el editor abre esas copias sin `paths` y marcaba `Cannot find module '@/lib/...'`. Sus 13 archivos usan ahora rutas relativas. La app no los importa; no cambia nada en ejecución.
+
+## [2026-12-22] update | Resumen del PDF: herrajes/otros dentro de la fila de cada área
+
+Las filas por área suman sus herrajes/otros y cuadran con el total antes de IVA. Caso: Constructora A+C, $ 1.328.575 + $ 110.377 = $ 1.438.952. Ver [plantilla_propuesta_firplak.md](wiki/plantilla_propuesta_firplak.md).

@@ -32,3 +32,15 @@ test('el resumen va de las áreas a los totales, sin subtotal de muebles', async
   assert.equal(pie('USD', 'es').match(/<tr/g)!.length, 1);
   assert.equal(pie('USD', 'en').match(/<tr/g)!.length, 1);
 });
+
+test('el área con herrajes/otros muestra el mismo valor que el total antes de IVA', async () => {
+  const { Proposal } = await import('../src/app/cotizaciones/[id]/imprimir/FirplakPrintEditor');
+  const fila = { name: 'Cocina 180x60 cm + Horno.', quantity: 1, conAdicionales: true, unitUsd: 359.74, totalUsd: 359.74, unitCop: 1438952.01, totalCop: 1438952.01 };
+  for (const [idioma, rotulo] of [['es', 'Muebles y herrajes / otros'], ['en', 'Cabinets and hardware / other items']] as const) {
+    const html = renderToStaticMarkup(createElement(Proposal, { data: { ...datos('COP', idioma), totalCop: 1438952.01, kitchens: [fila] }, onScheduleChange: () => {} }));
+    const cuerpo = html.match(/<tbody>.*?<\/tbody>/)![0];
+    assert.ok(cuerpo.includes(rotulo), rotulo);
+    assert.equal(cuerpo.match(/1[.,]438[.,]952/g)!.length, 2, 'valor por unidad y total del área');
+    assert.ok(html.match(/<tfoot>.*?<\/tfoot>/)![0].match(/1[.,]438[.,]952/), 'igual al total antes de IVA');
+  }
+});

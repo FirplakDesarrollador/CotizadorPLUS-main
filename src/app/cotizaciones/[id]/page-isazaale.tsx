@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation';
-import { getUserAndRole } from '@/lib/auth';
-import { getCotizacion } from '@/lib/cotizaciones';
-import { getCotizadorData } from '@/lib/cotizar';
-import AppHeader from '@/components/AppHeader';
+import { getUserAndRole } from '../../../lib/auth';
+import { getCotizacion } from '../../../lib/cotizaciones';
+import { getCotizadorData } from '../../../lib/cotizar';
+import AppHeader from '../../../components/AppHeader';
 import ProyectoHeader from './ProyectoHeader';
 import CocinaCard from './CocinaCard-isazaale';
 import AddCocina from './AddCocina';
-import GuideButton from '@/components/GuideButton';
+import GuideButton from '../../../components/GuideButton';
 import { eliminarCotizacionAction } from '../actions';
 
 const GUIA_PROYECTO = [

@@ -1,8 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { getUserAndRole } from '@/lib/auth';
-import { upsertPieza, deletePieza, upsertRegla, deleteRegla, upsertHerraje, deleteHerraje, getDiseno } from '@/lib/diseno';
-import { cotizar, type CotizarResult } from '@/lib/cotizar';
+import { getUserAndRole } from '../../../lib/auth';
+import { upsertPieza, deletePieza, upsertRegla, deleteRegla, upsertHerraje, deleteHerraje, getDiseno } from '../../../lib/diseno';
+import { cotizar, type CotizarResult } from '../../../lib/cotizar';
 
 export async function getDisenoAction(tipoId: string) {
   await assertAdmin();

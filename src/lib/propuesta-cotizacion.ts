@@ -24,6 +24,9 @@ export function totalLineaPropuesta(linea: LineaPropuesta, moneda: 'COP' | 'USD'
   return Number(unitario ?? 0) * Number(linea.cantidad ?? 1);
 }
 
+/** Fila del resumen del PDF: valor de una unidad del área, muebles más herrajes/otros agregados a ella. */
+export type ResumenAreaPropuesta = { nombre: string; cantidad: number; conAdicionales: boolean; unitCop: number; unitUsd: number; totalCop: number; totalUsd: number };
+
 export type MesonPropuesta = {
   id: string; area: string; material: string; origen: MaterialMeson['origen'];
   medidas: MedidasMeson; cantidad: number; areaSqft: number; totalCop: number; totalUsd: number;
@@ -32,6 +35,7 @@ export type MesonPropuesta = {
 export function separarPropuesta<T extends LineaPropuesta, A extends AreaPropuesta<T>>(areas: readonly A[]) {
   const adicionales: AdicionalPropuesta[] = [];
   const mesones: MesonPropuesta[] = [];
+  const resumenAreas: ResumenAreaPropuesta[] = [];
   const muebles = areas.map(area => {
     const veces = Number(area.cantidad ?? 1);
     const lineas = area.lineas.filter(linea => {
@@ -51,6 +55,12 @@ export function separarPropuesta<T extends LineaPropuesta, A extends AreaPropues
       adicionales.push({ id: linea.id, area: area.nombre, codigo: material?.codigo ?? linea.codigo_modulo ?? '', descripcion: linea.descripcion_es ?? '', unidad: material ? UNIDAD_MATERIAL[material.tipo] : 'und', cantidad, unitCop: cantidad > 0 ? totalCop / cantidad : 0, unitUsd: cantidad > 0 ? totalUsd / cantidad : 0, totalCop, totalUsd });
       return false;
     });
+    const extras = area.lineas.filter(l => esHerrajeOtroAdicional(l) && !(l.config?.clasificacionPdf === 'mesones' && l.config.meson));
+    if (lineas.length || extras.length) {
+      const unidad = (m: 'COP' | 'USD') => [...lineas, ...extras].reduce((s, l) => s + totalLineaPropuesta(l, m), 0);
+      const unitCop = unidad('COP'), unitUsd = unidad('USD');
+      resumenAreas.push({ nombre: area.nombre, cantidad: veces, conAdicionales: extras.length > 0, unitCop, unitUsd, totalCop: unitCop * veces, totalUsd: unitUsd * veces });
+    }
     return { ...area, lineas } as A;
   });
   const totalAdicionalCop = adicionales.reduce((s, r) => s + r.totalCop, 0);
@@ -59,5 +69,5 @@ export function separarPropuesta<T extends LineaPropuesta, A extends AreaPropues
   const totalMueblesUsd = muebles.reduce((s, a) => s + a.lineas.reduce((n, l) => n + totalLineaPropuesta(l, 'USD'), 0) * Number(a.cantidad ?? 1), 0);
   const totalMesonesCop = mesones.reduce((s, r) => s + r.totalCop, 0);
   const totalMesonesUsd = mesones.reduce((s, r) => s + r.totalUsd, 0);
-  return { muebles, adicionales, mesones, totalMesonesCop, totalMesonesUsd, totalAdicionalCop, totalAdicionalUsd, totalMueblesCop, totalMueblesUsd, totalCop: totalMueblesCop + totalAdicionalCop + totalMesonesCop, totalUsd: totalMueblesUsd + totalAdicionalUsd + totalMesonesUsd };
+  return { muebles, resumenAreas, adicionales, mesones, totalMesonesCop, totalMesonesUsd, totalAdicionalCop, totalAdicionalUsd, totalMueblesCop, totalMueblesUsd, totalCop: totalMueblesCop + totalAdicionalCop + totalMesonesCop, totalUsd: totalMueblesUsd + totalAdicionalUsd + totalMesonesUsd };
 }
