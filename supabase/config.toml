@@ -1,0 +1,2 @@
+[functions.crear-carpeta-sharepoint]
+verify_jwt = true

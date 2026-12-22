@@ -17,16 +17,16 @@ class Query{
  }
 }
 const loader=Module as unknown as {_load:(id:string,...args:unknown[])=>unknown};const original=loader._load;
-loader._load=function(id,...args){const n=id.replace(/\\/g,'/');if(n==='server-only')return{};if(n==='next/cache')return{revalidatePath:()=>{}};if(n.includes('/lib/auth'))return{getUserAndRole:async()=>({user:userId?{id:userId}:null,rol})};if(n.includes('/lib/supabase/server'))return{createClient:async()=>({from:(table:string)=>{tablas.push(table);return new Query();}})};return original.call(this,id,...args);};
+loader._load=function(id,...args){const n=id.replace(/\\/g,'/');if(n==='server-only')return{};if(n==='next/cache')return{revalidatePath:()=>{}};if(n.includes('/lib/auth'))return{getUserAndRole:async()=>({user:userId?{id:userId}:null,rol})};if(n.includes('/lib/supabase/server'))return{createClient:async()=>({from:(table:string)=>{tablas.push(table);return new Query();},rpc:(_name:string,args:{p_datos:Row})=>({single:async()=>{if(fallo)return{data:null,error:{message:'Error DB'}};rows.push({id:'nuevo',creado_por:userId,...args.p_datos});return{data:{id:'nuevo',codigo:'26123'},error:null};}}),functions:{invoke:async()=>({data:{ok:true},error:null})}})};return original.call(this,id,...args);};
 const api=createRequire(import.meta.url)('../src/app/cotizaciones/pipeline/actions.ts') as typeof import('../src/app/cotizaciones/pipeline/actions');loader._load=original;
 function form(){const f=new FormData();for(const c of CAMPOS_PIPELINE)f.set(c.key,c.key==='productos'?PRODUCTOS_PIPELINE[0]:c.opciones?.[0]??(c.tipo==='url'?'https://example.com':c.tipo==='date'?'2026-12-31':c.tipo==='number'?'10':'QA'));return f;}
-test('Registrar solo inserta Pipeline, con creador de sesión y estado borrador',async()=>{
+test('Registrar crea el registro con identidad de sesión y estado borrador',async()=>{
  rows=[];tablas.length=0;userId='dueño';rol='vendedor';const r=await api.registrarPipelineAction(null,form());assert.equal(r.ok,true);assert.ok(tablas.every(t=>t==='cot_pipeline'));assert.equal(rows[0].creado_por,'dueño');assert.equal(rows[0].estado,'borrador');assert.equal(rows[0].cotizacion_id,undefined);
 });
 test('la edición ajena, los campos privilegiados y la sincronización inversa son rechazados',async()=>{
  rows=[{id:'fila',creado_por:'dueño',cliente:'Original',cotizacion_id:null,origen_excel:{original:true},clave_importacion:'INMUTABLE'}];
  userId='otro';assert.equal((await api.editarPipelineAction('fila',{cliente:'Intruso'})).ok,false);assert.equal(rows[0].cliente,'Original');
- userId='dueño';for(const key of ['creado_por','origen_excel','clave_importacion','cotizacion_id'])assert.equal((await api.editarPipelineAction('fila',{[key]:'intruso'})).ok,false);
+ userId='dueño';for(const key of ['creado_por','origen_excel','clave_importacion','cotizacion_id','link_carpeta_sharepoint'])assert.equal((await api.editarPipelineAction('fila',{[key]:'intruso'})).ok,false);
  rows[0].cotizacion_id='vinculada';assert.equal((await api.editarPipelineAction('fila',{estado:'aprobada'})).ok,false);
  assert.equal(rows[0].clave_importacion,'INMUTABLE');
 });

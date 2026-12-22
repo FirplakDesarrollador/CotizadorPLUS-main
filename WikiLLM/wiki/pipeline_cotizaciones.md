@@ -220,3 +220,43 @@ El total queda en once oportunidades vinculadas a las once cotizaciones.
 Relacionados: [Dashboard](dashboard_cotizaciones.md),
 [protocolo PDF](protocolo_pdf_cotizaciones.md),
 [ubicación y RLS](clientes_supabase_rls.md).
+
+## Campos de Registro y carpeta SharePoint
+
+El formulario de Registro CEFI omite los campos anteriores `link_documentos`
+(punto 20) y `adjunto_url` (punto 23). Las etiquetas visibles restantes se
+renumeran consecutivamente del 1 al 23. Al pie del formulario se muestra el
+aviso solicitado sobre la futura creación de una carpeta.
+
+Al guardar un Registro CEFI nuevo, `cot_registrar_pipeline_cefi` inserta el
+registro y una operación elegible SharePoint en una transacción. El trigger
+existente asigna `codigo` antes de devolver la fila. La Server Action invoca la
+Edge Function `crear-carpeta-sharepoint`, que valida la sesión, correo Auth
+confirmado y propiedad, reclama la operación con bloqueo atómico, crea la
+jerarquía `Proyectos Exterior / correo / referencia - proyecto - cliente` con
+Microsoft Graph y persiste `webUrl` en `link_carpeta_sharepoint`. La función
+solo consume operaciones que nacieron en esa inserción; las importaciones y
+ediciones no crean filas en el ledger. `cotizaciones.ts` no programa carpetas.
+
+La migración `0293_pipeline_sharepoint_operaciones` crea el ledger vacío, sin
+backfill. El estado fallido se puede reintentar desde el aviso del formulario;
+la Edge Function vuelve a validar dueño y elegibilidad. Si Graph devuelve un
+conflicto y el ledger no tiene el DriveItem asociado, la operación falla de
+forma segura: no adopta una carpeta solo porque coincida el nombre. No se
+modifican permisos de SharePoint ni políticas RLS de `cot_pipeline`; un trigger
+reserva la escritura del enlace al rol `service_role`.
+Si el PostgREST no encuentra `cot_registrar_pipeline_cefi`, la Server Action
+identifica que falta la migración `0293` en ese backend y no intenta invocar la
+Edge Function.
+`link_documentos` y `adjunto_url` históricos permanecen en la base.
+
+## Eliminación de oportunidades
+
+El final de la fila del Pipeline ofrece `Eliminar` al creador del registro y a
+administradores. El cliente solicita confirmación; la acción del servidor vuelve
+a comprobar la propiedad o rol antes de borrar solo la fila de `cot_pipeline`.
+Si la oportunidad tiene una cotización vinculada, la relación de origen en la
+cotización queda nula por las reglas FK existentes y la cotización se conserva.
+La referencia `26106` se liberó eliminando, con autorización del usuario, tanto
+el registro de Pipeline como su cotización vinculada; las referencias 26xxx
+restantes llegan hasta `26105`.

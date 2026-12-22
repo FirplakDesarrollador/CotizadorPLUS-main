@@ -3589,3 +3589,33 @@ de 332,8 mm cuando no hay MW; la visualizaciÃ³n mantiene `z=0`,
 plantillas PDF, importes persistidos ni cotizaciones existentes. Ver
 [bomh_1_horno_parametrico.md](wiki/bomh_1_horno_parametrico.md) y
 [pc_bmw_bomh_sm_smg.md](wiki/pc_bmw_bomh_sm_smg.md).
+
+## [2026-12-21] update | Formulario CEFI y enlace de carpeta SharePoint
+
+Registro CEFI elimina Link de documentos y Adjunto (URL), renumera los campos
+restantes del 1 al 23 y muestra el aviso de futura carpeta. Guardar registro no
+crea aún carpetas. Pipeline incorpora el campo editable/abrible
+`link_carpeta_sharepoint`, con migración 0292. Ver
+[Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-21] update | Eliminación confirmada de registros Pipeline
+
+El Pipeline muestra Eliminar después de Ver detalle para el propietario y
+administradores, solicita confirmación y valida permisos en servidor. La acción
+borra solo la fila de Pipeline; las cotizaciones vinculadas se conservan y quedan
+sin referencia de origen. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-21] update | Liberación de la referencia 26106
+
+Con autorización del usuario se eliminó la fila Pipeline 26106 (Liz) y la
+cotización vinculada con esa misma referencia. Se verificó cero coincidencias
+restantes en ambas tablas y máximo numérico 26xxx igual a 26105, por lo que 26106
+queda como siguiente consecutivo. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | IntegraciÃ³n SharePoint desde alta CEFI
+
+La alta CEFI crea una operaciÃ³n elegible en transacciÃ³n, invoca la Edge Function con el usuario de sesiÃ³n y guarda el webUrl en Pipeline. Se documentan reintentos, control concurrente y exclusiÃ³n de importaciones/cotizaciones. Ver [Pipeline CEFI](wiki/pipeline_cotizaciones.md).
+
+## [2026-12-22] update | DiagnÃ³stico de alta en rama LIz
+
+La acciÃ³n identifica el RPC de registro ausente y explica que la migraciÃ³n 0293 debe aplicarse al backend de pruebas; conserva el guardado sin invocar SharePoint cuando el insert no se confirma.

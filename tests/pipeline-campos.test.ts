@@ -38,10 +38,8 @@ test('el registro admite campos vacíos y guarda tablero separado por producto',
 });
 
 test('mantiene validación de URL, fecha, opciones, productos y tarifa opcional', () => {
-  for (const key of ['link_documentos', 'adjunto_url']) {
-    const bad = formulario(); bad.set(key, 'javascript:alert(1)');
-    assert.throws(() => validarRegistroPipeline(bad), /http/);
-  }
+  const badLinkRegistro = formulario(); badLinkRegistro.set('link_documentos', 'javascript:alert(1)');
+  assert.equal(validarRegistroPipeline(badLinkRegistro).link_documentos, undefined);
   const badDate = formulario(); badDate.set('fecha_limite_envio', '2026-02-30');
   assert.throws(() => validarRegistroPipeline(badDate), /Fecha/);
   const badProduct = formulario(); badProduct.append('productos', 'Producto inexistente');
@@ -57,7 +55,7 @@ test('mantiene validación de URL, fecha, opciones, productos y tarifa opcional'
 test('restringe zócalo a madera o PVC, elimina margen adicional y solo conserva tarifa para USA', () => {
   assert.deepEqual(CAMPOS_PIPELINE.find(c => c.key === 'tipo_zocalo')?.opciones, ['Zócalo de madera', 'Zócalo de PVC']);
   assert.ok(!CAMPOS_PIPELINE.some(c => c.key === 'margen_adicional'));
-  assert.deepEqual(CAMPOS_PIPELINE.map(c => Number(c.label.match(/^(\d+)\./)?.[1])).filter(Number.isFinite), Array.from({ length: 25 }, (_, i) => i + 1));
+  assert.deepEqual(CAMPOS_PIPELINE.map(c => Number(c.label.match(/^(\d+)\./)?.[1])).filter(Number.isFinite), Array.from({ length: 23 }, (_, i) => i + 1));
   const f = formulario(); f.set('pais', 'Colombia'); f.set('tarifa', '150');
   assert.equal(validarRegistroPipeline(f).tarifa, null);
   f.set('pais', 'Estados Unidos');

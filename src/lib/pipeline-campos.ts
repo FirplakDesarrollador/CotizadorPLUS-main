@@ -30,11 +30,9 @@ const DEFINICION_CAMPOS: CampoPipeline[] = [
   { key: 'incoterm', label: '17. Incoterm', opciones: ['FOB', 'DAP', 'CIF', 'Instalado'], obligatorio: true },
   { key: 'especificaciones', label: '18. Especificaciones', tipo: 'textarea', obligatorio: true },
   { key: 'fecha_limite_envio', label: '19. Fecha límite de envío', tipo: 'date', obligatorio: true },
-  { key: 'link_documentos', label: '20. Link de documentos', tipo: 'url', obligatorio: true },
-  { key: 'notas', label: '21. Notas del proyecto', tipo: 'textarea', obligatorio: true },
-  { key: 'tipo_cotizacion', label: '22. Tipo de cotización', opciones: ['FIRPLAK', 'CEMA'], obligatorio: true },
-  { key: 'adjunto_url', label: '23. Adjunto (URL)', tipo: 'url' },
-  { key: 'asesor', label: '24. Asesor' }, { key: 'estimador', label: '25. Estimador' },
+  { key: 'notas', label: '20. Notas del proyecto', tipo: 'textarea', obligatorio: true },
+  { key: 'tipo_cotizacion', label: '21. Tipo de cotización', opciones: ['FIRPLAK', 'CEMA'], obligatorio: true },
+  { key: 'asesor', label: '22. Asesor' }, { key: 'estimador', label: '23. Estimador' },
 ];
 const REQUERIDOS_REGISTRO = new Set(['cliente', 'pais', 'moneda']);
 export const CAMPOS_PIPELINE: CampoPipeline[]=DEFINICION_CAMPOS.map(c=>({...c,obligatorio:REQUERIDOS_REGISTRO.has(c.key),permiteDesconocido:!['nombre_proyecto','cliente','pais','moneda'].includes(c.key)}));

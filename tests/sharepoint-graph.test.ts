@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createRequire } from 'node:module';
+
+const graph = createRequire(import.meta.url)('../supabase/functions/_shared/sharepoint.ts') as typeof import('../supabase/functions/_shared/sharepoint');
+const config = { tenantId: 'tenant-test', clientId: 'client-test', clientSecret: 'secret-test', siteId: 'site-test', driveId: 'drive-test', parentFolderId: 'base-test' };
+const json = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+
+test('nombre de carpeta mantiene el orden, sanea caracteres y limita a 255 caracteres', () => {
+  assert.equal(graph.nombreCarpetaSharePoint({ referencia: 'CEFI-001', proyecto: 'Cocina / Norte', cliente: 'ABC?*' }), 'CEFI-001 - Cocina Norte - ABC');
+  assert.equal(graph.nombreCarpetaSharePoint({ referencia: null, proyecto: 'X', cliente: 'Y' }), null);
+  assert.ok((graph.nombreCarpetaSharePoint({ referencia: 'CEFI-002', proyecto: 'Proyecto '.repeat(80), cliente: 'Cliente' })?.length ?? 0) <= 255);
+});
+
+test('crea/reutiliza carpeta por correo y crea el proyecto bajo ella usando IDs configurados', async () => {
+  const calls: Array<{ url: string; method: string }> = [];
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    calls.push({ url, method: init?.method ?? 'GET' });
+    if (url.includes('login.microsoftonline.com')) return json(200, { access_token: 'token-test' });
+    if (url.includes('/sites/site-test/drives?')) return json(200, { value: [{ id: 'drive-test' }] });
+    if (url.includes('/items/base-test/children?')) return json(200, { value: [] });
+    if (url.endsWith('/items/base-test/children')) return json(201, { id: 'user-folder', name: 'usuario@firplak.com', webUrl: 'https://tenant.sharepoint.com/u', folder: {} });
+    if (url.includes('/items/user-folder/children?')) return json(200, { value: [] });
+    if (url.endsWith('/items/user-folder/children')) return json(201, { id: 'project-folder', name: 'CEFI-001 - Cocina - Cliente', webUrl: 'https://tenant.sharepoint.com/p', folder: {} });
+    throw new Error('URL de prueba inesperada');
+  }) as typeof fetch;
+  const result = await graph.crearJerarquiaSharePoint(config, 'usuario@firplak.com', { referencia: 'CEFI-001', proyecto: 'Cocina', cliente: 'Cliente' }, fetcher);
+  assert.equal(result.id, 'project-folder');
+  assert.equal(result.webUrl, 'https://tenant.sharepoint.com/p');
+  assert.equal(calls.filter((call) => call.method === 'POST' && call.url.includes('graph.microsoft.com')).length, 2);
+  assert.ok(calls.every((call) => !call.url.includes('secret-test') && !call.url.includes('token-test')));
+});
+
+test('un conflicto de nombre de proyecto no se adopta sin asociación verificable', async () => {
+  const fetcher = (async (input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('login.microsoftonline.com')) return json(200, { access_token: 'token-test' });
+    if (url.includes('/sites/site-test/drives?')) return json(200, { value: [{ id: 'drive-test' }] });
+    if (url.includes('/items/base-test/children?')) return json(200, { value: [{ id: 'user-folder', name: 'usuario@firplak.com', folder: {} }] });
+    if (url.includes('/items/user-folder/children?')) return json(200, { value: [{ id: 'foreign-folder', name: 'CEFI-001 - Cocina - Cliente', folder: {} }] });
+    throw new Error('URL de prueba inesperada');
+  }) as typeof fetch;
+  await assert.rejects(() => graph.crearJerarquiaSharePoint(config, 'usuario@firplak.com', { referencia: 'CEFI-001', proyecto: 'Cocina', cliente: 'Cliente' }, fetcher), /asociación verificable/);
+});
+
+test('URL solo se considera válida si es HTTPS de SharePoint', () => {
+  assert.equal(graph.validarUrlSharePoint('https://tenant.sharepoint.com/sites/carpeta'), true);
+  assert.equal(graph.validarUrlSharePoint('http://tenant.sharepoint.com/folder'), false);
+  assert.equal(graph.validarUrlSharePoint('https://example.com/folder'), false);
+});
