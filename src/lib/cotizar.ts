@@ -15,6 +15,8 @@ import { construirVisualizacion } from './visualizacion';
 import { codigoComercial } from './module-groups';
 import { ajustarPiezasSinFondo, usaHuecoHornoParametrico, usaPuertaParametrica, esTipologiaDbFe, aplicarConfiguracionDbFe } from './muebles';
 import { aplicarPreciosTableros, type PreciosTablerosCotizacion } from './precios-tableros';
+import { overlayPrecioM2ByCode, overlayPrecioM2Tableros } from './precios-tableros-sap';
+import { cargarMapeosPreciosTableros } from './sync-precios-tableros';
 import { presetMaterialesTipologia, usaFondoMaterialFrente, resolverCodigoTablero } from './materiales-proyecto';
 import { ajustarGavetasFe, piezasConTableroGaveta, usaTableroGaveta, tableroGaveta15, herrajesFijosDbFe } from './gavetas';
 import { ajustarEntrepanos, ajustarGeometriaBov, normalizarPlantillasFabricacion, normalizarReglasPuertas } from './reglas-fabricacion';
@@ -98,6 +100,7 @@ export async function cargarCatalogoPrecompilado(): Promise<CatalogoPrecompilado
     { data: cantos },
     { data: herrajesAll },
     { data: tableros },
+    mapeosSap,
   ] = await Promise.all([
     sb.from('cot_parametros').select('key,value'),
     sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico,permite_agrupacion,etiquetas_und,margen_key,usa_carton,categoria'),
@@ -107,6 +110,7 @@ export async function cargarCatalogoPrecompilado(): Promise<CatalogoPrecompilado
     sb.from('cot_cantos').select('calibre,precio'),
     sb.from('cot_herrajes').select('codigo,precio,selector_key,categoria').eq('activo', true),
     sb.from('cot_tableros').select('codigo,precio_m2,espesor_mm,formato'),
+    cargarMapeosPreciosTableros(sb),
   ]);
 
   const P = Object.fromEntries(((params ?? []) as ParamRow[]).map((r) => [r.key, r.value])) as Record<string, unknown>;
@@ -136,7 +140,10 @@ export async function cargarCatalogoPrecompilado(): Promise<CatalogoPrecompilado
   const consumiblesBySelector = Object.fromEntries(
     herrajesRows.filter((h) => h.categoria === 'consumible' && h.selector_key).map((h) => [h.selector_key as string, Number(h.precio)])
   );
-  const tablerosByCode = Object.fromEntries(((tableros ?? []) as Tablero[]).map((t) => [t.codigo, t]));
+  const tablerosByCode = overlayPrecioM2ByCode(
+    Object.fromEntries(((tableros ?? []) as Tablero[]).map((t) => [t.codigo, t])),
+    mapeosSap,
+  );
 
   return {
     params: P,
@@ -195,9 +202,15 @@ export async function prepararCotizacion(inp: CotizarInput, catalogo?: CatalogoP
     reglas = reglasDb ?? [];
     herrajesPlant = herrajesPlantDb ?? [];
 
-    const { data: tablerosDb } = await sb.from('cot_tableros').select('codigo,precio_m2,espesor_mm,formato').eq('activo', true);
+    const [{ data: tablerosDb }, mapeosSap] = await Promise.all([
+      sb.from('cot_tableros').select('codigo,precio_m2,espesor_mm,formato').eq('activo', true),
+      cargarMapeosPreciosTableros(sb),
+    ]);
 
-    tablerosByCode = Object.fromEntries(((tablerosDb ?? []) as Tablero[]).map((t) => [t.codigo, t]));
+    tablerosByCode = overlayPrecioM2ByCode(
+      Object.fromEntries(((tablerosDb ?? []) as Tablero[]).map((t) => [t.codigo, t])),
+      mapeosSap,
+    );
     cantosByCalibre = Object.fromEntries(((cantosDb ?? []) as Canto[]).map((c) => [normCalibre(c.calibre), c]));
     const herrajesRowsDb = (herrajesAllDb ?? []) as HerrajeCatalogRow[];
     herrajesByCode = Object.fromEntries(herrajesRowsDb.map((h) => [h.codigo, h as Herraje]));
@@ -404,7 +417,7 @@ export async function getCotizadorData() {
   const sb = await createClient();
   const { data: reglasPuertas, error: reglasPuertasError } = await sb.from('cot_reglas_config').select('*').eq('activo', true).eq('variable', 'n_puertas');
   if (reglasPuertasError) throw new Error('No se pudieron cargar las reglas de puertas.');
-  const [{ data: tipos }, /* { data: recargos }, */ { data: tableros }, { data: params }, { data: piezasRoles }, { data: perfiles }, { data: cantos }] = await Promise.all([
+  const [{ data: tipos }, /* { data: recargos }, */ { data: tableros }, { data: params }, { data: piezasRoles }, { data: perfiles }, { data: cantos }, mapeosSap] = await Promise.all([
     sb.from('cot_tipos_mueble').select('id,pref,pref_imperial,pref_metrico,permite_agrupacion,nombre_es,categoria,margen_key').eq('activo', true).order('pref'),
     // sb.from('cot_recargos_cliente').select('id,cliente_nombre,recargo_pct,incluye_herrajes').eq('activo', true).order('cliente_nombre'),
     sb.from('cot_tableros').select('codigo,proveedor,sustrato,espesor_mm,color_nombre,precio_m2,formato').eq('activo', true).order('codigo'),
@@ -412,7 +425,9 @@ export async function getCotizadorData() {
     sb.from('cot_piezas_plantilla').select('tipo_mueble_id,rol_tablero').not('rol_tablero', 'is', null),
     sb.from('cot_preset_perfiles').select('id,nombre,descripcion,valores,es_default,orden').eq('activo', true).order('orden').order('nombre'),
     sb.from('cot_cantos').select('calibre').order('calibre'),
+    cargarMapeosPreciosTableros(sb),
   ]);
+  const tablerosOverlay = overlayPrecioM2Tableros((tableros ?? []) as Array<{ codigo: string; precio_m2: number; proveedor: string | null; sustrato: string | null; espesor_mm: number | null; color_nombre: string | null; formato: string | null }>, mapeosSap);
   const { data: herrajesPlant } = await sb.from('cot_herrajes_plantilla').select('tipo_mueble_id,rol,herraje_codigo,orden').order('orden');
   const P = Object.fromEntries(((params ?? []) as ParamRow[]).map((r) => [r.key, r.value]));
 
@@ -437,15 +452,15 @@ export async function getCotizadorData() {
   const presetParam = (P.preset_default ?? {}) as Record<string, string>;
   const perfilDefault = perfilesList.find((p) => p.es_default) ?? perfilesList[0];
   const presetBase = perfilDefault?.valores ?? presetParam;
-  const presetNormalizado = Object.fromEntries(Object.entries(presetBase).map(([rol,codigo])=>[rol,resolverCodigoTablero(codigo,tableros??[])]));
-  const presetDefault = { ...presetNormalizado, gaveta: tableroGaveta15(presetNormalizado.caja, tableros ?? []) };
+  const presetNormalizado = Object.fromEntries(Object.entries(presetBase).map(([rol,codigo])=>[rol,resolverCodigoTablero(codigo,tablerosOverlay)]));
+  const presetDefault = { ...presetNormalizado, gaveta: tableroGaveta15(presetNormalizado.caja, tablerosOverlay) };
 
   return {
     // Defensa adicional a `activo = true`: evita exponer tipologías retiradas
     // si un entorno todavía no ha aplicado la migración que las desactiva.
     tipos: (tipos ?? []).filter((tipo: { pref: string; pref_imperial?: string | null; pref_metrico?: string | null }) => !esTipologiaNoCotizable(tipo)).map((tipo: { id: string; pref: string; pref_imperial: string | null; pref_metrico: string | null; nombre_es: string | null; categoria: string | null; margen_key: string | null }) => ({ ...tipo, reglasPuertas: (reglasPuertas ?? []).filter((r: Regla) => r.tipo_mueble_id == null || r.tipo_mueble_id === tipo.id) as Regla[] })),
     // recargos: recargos ?? [],
-    tableros: tableros ?? [],
+    tableros: tablerosOverlay,
     cantos: ((cantos ?? []) as Array<{ calibre: string }>).map((c) => c.calibre),
     trmDefault: Number((P.trm as { valor?: number })?.valor ?? 4200),
     presetDefault,

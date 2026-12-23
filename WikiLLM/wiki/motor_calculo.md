@@ -25,7 +25,7 @@ Este archivo actúa como puente entre la base de datos y el motor de cálculo. S
 
 **Flujo de Ejecución (`cotizar`):**
 1. Recibe los inputs de la vista del simulador (`CotizarInput`).
-2. Obtiene de Supabase todas las tablas necesarias en paralelo (piezas, reglas, tableros, cantos, herrajes).
+2. Obtiene de Supabase todas las tablas necesarias en paralelo (piezas, reglas, tableros, cantos, herrajes). Si existe un mapeo SAP activo con `precio_cache > 0`, `precio_m2` se superpone en memoria desde `cot_mapeo_precios_tableros` sin escribir `cot_tableros`. El override por cotización de `aplicarPreciosTableros` se aplica después. Ver [precios_tableros_sap.md](precios_tableros_sap.md).
 3. Construye los objetos de parámetros que espera el `engine.ts` (resolviendo presets y overrides).
 4. Invoca `calcularMueble()` y devuelve el `Breakdown` al frontend.
 

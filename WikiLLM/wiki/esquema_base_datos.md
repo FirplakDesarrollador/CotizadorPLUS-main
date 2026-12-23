@@ -14,6 +14,7 @@ La base de datos se estructura en torno a los siguientes modelos:
 
 ### Catálogos de Insumos
 *   **`cot_tableros`:** Catálogo de melaminas y sustratos (RH, estándar, CARB). Registra las dimensiones físicas de la lámina, el precio bruto y el precio por metro cuadrado.
+*   **`cot_mapeo_precios_tableros`:** Mapeo de `cot_tableros.codigo` a SKU/lista SAP y caché de precio COP/m². El sync no escribe `cot_tableros`. Detalle en [precios_tableros_sap.md](precios_tableros_sap.md).
 *   **`cot_cantos`:** Catálogo de tapacantos por calibre (ej: `22x1`, `19x0,45`), indicando el costo por metro lineal.
 *   **`cot_herrajes`:** Catálogo general de herrajes (bisagras, rieles, manijas) e insumos clasificados como `consumibles` (tarugos, cartón, etiquetas, soportes).
 *   **`cot_recargos_cliente`:** *(Desactivada)* Catálogo de recargos por cliente. Actualmente se maneja la rentabilidad de forma exclusiva mediante márgenes.

@@ -3386,3 +3386,7 @@ Supabase registró `0269_hdr_seguimientos` con la versión `20261126215506`. Se 
 ## [2026-11-27] update | Clasificación de la tapa W-SM-LOC en grupos físicos
 
 Se restaura la clasificación continua de la tapa para permitir la agrupación con UW.
+
+## [2026-12-22] ingest | Caché y sincronización de precios SAP de tableros
+
+Se documenta `cot_mapeo_precios_tableros`, el overlay en memoria sobre `cot_tableros`, el endpoint `POST /api/admin/sync-precios-tableros`, el botón Sincronizar y el aislamiento de producción. La migración `0271` queda lista para que el dueño la aplique en Supabase.

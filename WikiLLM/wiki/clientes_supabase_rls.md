@@ -75,6 +75,13 @@ funciones y que cada llamador declare lo que necesita, pero eso obliga a revisar
 los 17 consumidores y decidir uno por uno. Queda pendiente; el arreglo de aquí
 cierra la vía accidental, no rediseña la API.
 
+`createElevatedClient()` está exportada para el sync de precios SAP por token
+(`POST /api/admin/sync-precios-tableros`): esa llamada ocurre **dentro** de un
+request, así que `createClient()` usaría la clave anónima y RLS bloquearía la
+escritura. El handler solo pide el cliente elevado cuando el token
+`TABLEROS_SYNC_TOKEN` ya fue validado. El botón **Sincronizar** de Admin usa
+la sesión admin y `createClient()`. Ver [precios_tableros_sap.md](precios_tableros_sap.md).
+
 El módulo lee el entorno **al cargarse** (`const URL = process.env...`), de modo
 que cambiar una variable despues del import no tiene efecto. No se modificó, pero
 conviene saberlo: es lo que obliga a los tests a preparar el entorno antes de

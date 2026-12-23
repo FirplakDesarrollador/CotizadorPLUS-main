@@ -12,6 +12,8 @@ import { contarEntrepanos, puertasDescripcion, esElementoPlano, etiquetaDescripc
 import { calcularMeson, catalogoInicialMesones, medidasMesonDesdeMuebles, mueblesParaMeson, parametrosParaMeson, type CatalogoMesones, type ConfiguracionMeson } from '@/lib/mesones';
 import { calcularPrecioMaterial, descripcionMaterial, grupoSeSaltaElMotor, type TipoMaterial } from '@/lib/materiales-linea';
 import { normalizarPreciosTableros } from '@/lib/precios-tableros';
+import { overlayPrecioM2Tableros } from '@/lib/precios-tableros-sap';
+import { cargarMapeosPreciosTableros } from '@/lib/sync-precios-tableros';
 import { siguienteOrdenGrupo as siguienteOrden } from '@/lib/grupos-orden';
 import { requiereSepararModulo } from '@/lib/reglas-fabricacion';
 import { esPanel, nombrePanel, normalizarNombresLineas, type TipoParaNombre, type TableroParaNombre } from '@/lib/nombres-modulos';
@@ -1095,11 +1097,12 @@ export type MaterialDisponible = {
 /** Catalogos de Materiales-Parametros, para el selector de la cotizacion. */
 export async function getMaterialesDisponibles(): Promise<Record<TipoMaterial, MaterialDisponible[]>> {
   const sb = await createClient();
-  const [tableros, cantos, herrajes] = await Promise.all([
+  const [tableros, cantos, herrajes, mapeosSap] = await Promise.all([
     sb.from('cot_tableros').select('codigo,precio_m2,proveedor,espesor_mm').eq('activo', true).order('codigo'),
     sb.from('cot_cantos').select('calibre,precio').eq('activo', true).order('calibre'),
     // `cot_herrajes` nombra esa columna `nombre`, no `descripcion`.
     sb.from('cot_herrajes').select('codigo,precio,nombre,categoria,unidad').eq('activo', true).order('categoria').order('codigo'),
+    cargarMapeosPreciosTableros(sb),
   ]);
   // Un error de consulta devolvia antes una lista vacia, y el formulario decia
   // "0 en catalogo" sin explicar nada. Pedir una columna inexistente se veia
@@ -1108,7 +1111,7 @@ export async function getMaterialesDisponibles(): Promise<Record<TipoMaterial, M
     if (r.error) throw new Error(`No se pudo leer el catalogo de ${nombre}: ${r.error.message}`);
   }
   return {
-    tablero: ((tableros.data ?? []) as { codigo: string; precio_m2: number; proveedor: string | null; espesor_mm: number | null }[])
+    tablero: overlayPrecioM2Tableros(((tableros.data ?? []) as { codigo: string; precio_m2: number; proveedor: string | null; espesor_mm: number | null }[]), mapeosSap)
       .map((t) => ({ codigo: t.codigo, precio: Number(t.precio_m2), etiqueta: [t.codigo, t.espesor_mm ? `${t.espesor_mm}mm` : '', t.proveedor ?? ''].filter(Boolean).join(' · '), busqueda: t.proveedor ?? '' })),
     canto: ((cantos.data ?? []) as { calibre: string; precio: number }[])
       .map((c) => ({ codigo: c.calibre, precio: Number(c.precio), etiqueta: `calibre ${c.calibre}` })),

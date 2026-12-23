@@ -18,6 +18,10 @@ Si el formato no coincide con el patrón o contiene medidas no positivas, el cá
 
 La actualización ocurre directamente en el `onChange` del campo que originó la operación. El valor calculado se incorpora en una sola actualización funcional de estado, por lo que no dispara el cálculo inverso ni crea ciclos. Todos los campos siguen siendo editables.
 
+## Overlay SAP en la tabla Admin
+
+Si hay un mapeo activo en `cot_mapeo_precios_tableros` con `precio_cache > 0`, la pestaña Tableros muestra ese COP/m² y un Precio real = `calcPrecio(precio_cache, area_m2)` con la fecha de sync. El formulario de edición sigue usando los valores persistidos de `cot_tableros`. Ver [precios_tableros_sap.md](precios_tableros_sap.md).
+
 ## Pruebas
 
 `tests/catalogo-tableros-calculos.test.ts` cubre variantes válidas del formato, el fallback ante formato inválido, ambos sentidos de precio y la protección contra división por cero o área vacía.

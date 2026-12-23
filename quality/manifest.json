@@ -217,6 +217,8 @@
         "src/lib/pipeline*.ts",
         "src/lib/pipeline*.mjs",
         "src/lib/precios-tableros.ts",
+        "src/lib/precios-tableros-sap.ts",
+        "src/lib/sync-precios-tableros.ts",
         "src/lib/referencia-cotizacion.ts",
         "src/lib/ubicacion-cotizacion.ts",
         "src/lib/valores-cotizacion.ts",
@@ -249,6 +251,8 @@
         "tests/pipeline-referencias.test.ts",
         "tests/pipeline-vinculo.test.ts",
         "tests/precios-tableros-cotizacion.test.ts",
+        "tests/precios-tableros-sap.test.ts",
+        "tests/sync-precios-tableros.test.ts",
         "tests/referencia-cotizacion.test.ts",
         "tests/ubicacion-cotizacion.test.ts",
         "tests/valores-cotizacion.test.ts",
@@ -287,6 +291,8 @@
         "tests/pipeline-vinculo.test.ts",
         "tests/precio-herrajes.test.ts",
         "tests/precios-tableros-cotizacion.test.ts",
+        "tests/precios-tableros-sap.test.ts",
+        "tests/sync-precios-tableros.test.ts",
         "tests/referencia-cotizacion.test.ts",
         "tests/ubicacion-cotizacion.test.ts",
         "tests/valores-cotizacion.test.ts",
@@ -363,12 +369,14 @@
         "src/app/recuperar-contrasena/**",
         "src/app/actualizar-contrasena/**",
         "tests/supabase-server-client.test.ts",
-        "tests/auth-middleware.test.ts"
+        "tests/auth-middleware.test.ts",
+        "tests/sync-precios-tableros-proxy.test.ts"
       ],
       "tests": [
         "tests/supabase-server-client.test.ts",
         "tests/auth-middleware.test.ts",
-        "tests/optimizador-proxy.test.ts"
+        "tests/optimizador-proxy.test.ts",
+        "tests/sync-precios-tableros-proxy.test.ts"
       ]
     },
     {
